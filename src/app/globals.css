@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #fff4ec;
+  --color-brand-100: #ffe3cf;
+  --color-brand-400: #ff9a4d;
+  --color-brand-500: #fc8019;
+  --color-brand-600: #e56c0a;
+  --color-ink-950: #0b0b10;
+  --color-ink-900: #13131a;
+  --color-ink-800: #1c1c26;
+  --color-ink-700: #2a2a37;
+  --color-ink-400: #8d8da1;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", sans-serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-ink-950 text-zinc-100 antialiased;
+}
+
+@utility input {
+  @apply h-11 w-full rounded-xl border border-ink-700 bg-ink-950 px-3 text-base outline-none focus:border-brand-500;
+}
+
+/* bottom sheet slide-up */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-up { animation: sheet-up 0.22s ease-out; }
+
+@keyframes ping-soft {
+  0% { box-shadow: 0 0 0 0 rgb(252 128 25 / 0.55); }
+  70% { box-shadow: 0 0 0 12px rgb(252 128 25 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(252 128 25 / 0); }
+}
+.ping-soft { animation: ping-soft 1.6s infinite; }
+
+@keyframes flash-in {
+  from { background-color: rgb(252 128 25 / 0.35); }
+  to { background-color: transparent; }
+}
+.flash-in { animation: flash-in 2s ease-out; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; color: black !important; }
+}
