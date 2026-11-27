@@ -8,6 +8,6 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/orders/[id]
   return handle(async () => {
     const { id } = await ctx.params;
     const { k } = (await req.json()) as { k?: string };
-    return Response.json(cancelByCustomer(getDb(), id, k ?? null), noStore);
+    return Response.json(await cancelByCustomer(await getDb(), id, k ?? null), noStore);
   });
 }

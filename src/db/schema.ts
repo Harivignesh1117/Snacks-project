@@ -79,6 +79,9 @@ export const staff = sqliteTable(
     username: text("username").notNull(),
     role: text("role", { enum: STAFF_ROLES }).notNull(),
     pinHash: text("pin_hash").notNull(),
+    /** wrong-PIN counter + lock, kept in the DB so it holds across serverless instances */
+    failedLogins: integer("failed_logins").notNull().default(0),
+    lockedUntil: ts("locked_until"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
   },
   (t) => [uniqueIndex("staff_username_uq").on(t.username)],

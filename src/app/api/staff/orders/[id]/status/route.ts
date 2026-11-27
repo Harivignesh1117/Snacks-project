@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/staff/order
     const me = await requireStaff(req, ["KITCHEN"]);
     const { id } = await ctx.params;
     const { status, reason } = statusChangeSchema.parse(await req.json());
-    const o = kitchenUpdateStatus(getDb(), me.theaterId, id, status, reason);
+    const o = await kitchenUpdateStatus(await getDb(), me.theaterId, id, status, reason);
     return Response.json({ id: o.id, status: o.status }, noStore);
   });
 }

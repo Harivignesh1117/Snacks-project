@@ -7,6 +7,6 @@ import { handle, noStore } from "@/lib/http";
 export async function POST(req: NextRequest) {
   return handle(async () => {
     const body = await req.json();
-    return Response.json(placeOrder(getDb(), body), { status: 201, ...noStore });
+    return Response.json(await placeOrder(await getDb(), body), { status: 201, ...noStore });
   });
 }

@@ -121,14 +121,42 @@ Not built yet (needs a provider): SMS verification of the phone number, and taki
 
 ## Deploying
 
-1. `cp .env.example .env` and set `AUTH_SECRET` (`openssl rand -hex 32`).
-2. `npm ci && npm run build && npm start` on any Node 20+ server (VPS, Railway, Render, Fly.io). Put it behind HTTPS, which the camera QR flow needs.
-3. Log in as admin → **Seat QR stickers** → set the site URL → Generate → Print. Stick one QR on each seat.
+### Vercel + Turso (recommended)
+
+Vercel runs the app as serverless functions, which can't keep a local database file, so production data lives in **Turso** (hosted libSQL, SQLite-compatible). Locally, the same code uses `./data/seat-snacks.db`.
+
+1. **Create the database.** Sign up at [turso.tech](https://turso.tech) and create a database. Copy its URL (`libsql://….turso.io`) and create a database token.
+2. **Set environment variables** in Vercel → Project → Settings → Environment Variables:
+
+   | Name | Value |
+   |---|---|
+   | `TURSO_DATABASE_URL` | `libsql://<your-db>.turso.io` |
+   | `TURSO_AUTH_TOKEN` | the database token |
+   | `AUTH_SECRET` | 32+ random characters (`openssl rand -hex 32`) |
+   | `SEAT_LINK_SECRET` | optional, 32+ random characters (falls back to `AUTH_SECRET`) |
+   | `DEMO_MODE` | `1` only if you want the demo links on the home page |
+
+3. **Deploy.** Vercel runs `vercel-build`, which applies database migrations (`scripts/migrate.ts`) and then `next build`. Node is pinned to 22.x in `package.json`.
+4. **Add the starting data once**, from your computer, pointed at Turso:
+
+   ```bash
+   TURSO_DATABASE_URL=libsql://… TURSO_AUTH_TOKEN=… npm run db:seed
+   ```
+
+   This creates the theater, screens, menu and staff logins. **Change the staff PINs before real use.**
+5. Log in as admin → **Shows** to add today's shows, and → **QR stickers** (site URL = your Vercel domain) to print the seat codes.
+
+**Live updates on Vercel:** functions can't hold open connections, so the kitchen, delivery and tracking screens re-check every 4 seconds instead of using Server-Sent Events. This switches on automatically on Vercel (`NEXT_PUBLIC_VERCEL_ENV`); set `NEXT_PUBLIC_LIVE_MODE=poll` to force it elsewhere.
+
+### Any Node server (VPS, Railway, Render, Fly.io)
+
+1. `cp .env.example .env` and set `AUTH_SECRET`.
+2. `npm ci && npm run build && npm start`. With no `TURSO_DATABASE_URL`, the app uses the SQLite file in `./data` (keep that folder on a persistent disk). Migrations run on start, and live updates use Server-Sent Events.
+3. Put it behind HTTPS (the camera QR flow needs it).
 
 **Scaling notes**
-- SQLite is fine for one theater on one server. For many theaters, switch Drizzle to **Postgres** (`drizzle-orm/node-postgres`); the schema is portable.
-- `lib/events.ts` uses an in-process event bus. When you run more than one server instance, replace it with **Redis pub/sub** or Postgres `LISTEN/NOTIFY`. The `publish` and `subscribe` API stays the same.
-- Serverless hosts (e.g. Vercel) don't keep SSE connections or a local SQLite file. Use a Node server, or move to Postgres plus a hosted realtime service.
+- One Turso database can serve many theaters. For very high traffic, Drizzle can also move to Postgres; the schema is portable.
+- `lib/events.ts` is an in-process event bus used for instant updates on a single server. With several servers, replace it with Redis pub/sub (the `publish`/`subscribe` API stays the same) or use polling mode.
 
 ---
 

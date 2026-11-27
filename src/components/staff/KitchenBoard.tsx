@@ -36,25 +36,31 @@ export default function KitchenBoard() {
   }, [sound]);
   useTick();
 
+  // ids already on screen, so new orders are announced in both live and polling mode
+  const seen = useRef<Set<string> | null>(null);
   const load = useCallback(async () => {
     try {
-      setOrders(await api<StaffOrder[]>("/api/staff/orders?view=kitchen"));
+      const list = await api<StaffOrder[]>("/api/staff/orders?view=kitchen");
+      const known = seen.current;
+      const fresh = known ? list.filter((o) => o.status === "PLACED" && !known.has(o.id)) : [];
+      seen.current = new Set(list.map((o) => o.id));
+      if (fresh.length) {
+        setToast(fresh.length === 1 ? `🔔 New order #${fresh[0].number} · Seat ${fresh[0].seat}` : `🔔 ${fresh.length} new orders`);
+        if (soundRef.current) beep();
+      }
+      setOrders(list);
     } catch (e) {
       setToast((e as Error).message);
     }
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch; state is set after the await
     if (me) load();
   }, [me, load]);
 
   const live = useLiveEvents(me ? "/api/staff/stream" : null, (data) => {
     const e = data as OrderEvent | null;
-    if (e?.type === "order.created") {
-      setToast(`🔔 New order #${e.number} · Seat ${e.seat}`);
-      if (soundRef.current) beep();
-    } else if (e?.status === "CANCELLED") {
+    if (e?.status === "CANCELLED") {
       setToast(`Order #${e.number} cancelled`);
     }
     load();

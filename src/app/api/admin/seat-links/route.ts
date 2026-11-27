@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
     const { screenId, seats } = bodySchema.parse(await req.json());
-    const screen = getDb().select().from(screens).where(and(eq(screens.id, screenId), eq(screens.theaterId, me.theaterId))).get();
+    const screen = await (await getDb()).select().from(screens).where(and(eq(screens.id, screenId), eq(screens.theaterId, me.theaterId))).get();
     if (!screen) throw new AppError("Screen not found.", 404);
     return Response.json(
       seats.map((seat) => ({ seat, path: seatLinkPath(screenId, seat) })),

@@ -5,8 +5,8 @@ import { handle, noStore } from "@/lib/http";
 
 /** GET /api/menu?s=<screenId>&seat=H12 — menu + current show for the scanned seat */
 export async function GET(req: NextRequest) {
-  return handle(() => {
+  return handle(async () => {
     const s = req.nextUrl.searchParams;
-    return Response.json(getMenuContext(getDb(), s.get("s") ?? "", s.get("seat") ?? ""), noStore);
+    return Response.json(await getMenuContext(await getDb(), s.get("s") ?? "", s.get("seat") ?? ""), noStore);
   });
 }

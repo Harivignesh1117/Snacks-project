@@ -22,8 +22,8 @@ export type ShowInput = z.input<typeof showInputSchema>;
 const MAX_SHOW_MINUTES = 6 * 60;
 const MAX_DAYS_AHEAD = 30;
 
-function screenOf(db: DB, theaterId: string, screenId: string) {
-  const s = db.select().from(screens).where(and(eq(screens.id, screenId), eq(screens.theaterId, theaterId))).get();
+async function screenOf(db: DB, theaterId: string, screenId: string) {
+  const s = await db.select().from(screens).where(and(eq(screens.id, screenId), eq(screens.theaterId, theaterId))).get();
   if (!s) throw new AppError("Screen not found.", 404);
   return s;
 }
@@ -35,11 +35,11 @@ export function orderingWindow(show: { startsAt: Date; endsAt: Date }) {
   };
 }
 
-export function createShow(db: DB, theaterId: string, input: ShowInput, now = new Date()) {
+export async function createShow(db: DB, theaterId: string, input: ShowInput, now = new Date()) {
   const parsed = showInputSchema.safeParse(input);
   if (!parsed.success) throw new AppError(parsed.error.issues[0].message);
   const { screenId, movieName, startsAt, endsAt, intervalAt } = parsed.data;
-  const screen = screenOf(db, theaterId, screenId);
+  const screen = await screenOf(db, theaterId, screenId);
 
   const minutes = (endsAt.getTime() - startsAt.getTime()) / 60_000;
   if (minutes <= 0) throw new AppError("The show must end after it starts.");
@@ -50,7 +50,7 @@ export function createShow(db: DB, theaterId: string, input: ShowInput, now = ne
   if (intervalAt && (intervalAt <= startsAt || intervalAt >= endsAt)) throw new AppError("The interval must be between the start and the end of the show.");
 
   // one screen can only run one show at a time
-  const clash = db
+  const clash = await db
     .select({ movieName: shows.movieName, startsAt: shows.startsAt })
     .from(shows)
     .where(and(eq(shows.screenId, screen.id), lt(shows.startsAt, endsAt), gt(shows.endsAt, startsAt)))
@@ -63,8 +63,8 @@ export function createShow(db: DB, theaterId: string, input: ShowInput, now = ne
   return db.insert(shows).values({ screenId: screen.id, movieName, startsAt, endsAt, intervalAt: intervalAt ?? null }).returning().get();
 }
 
-function showOf(db: DB, theaterId: string, showId: string) {
-  const row = db
+async function showOf(db: DB, theaterId: string, showId: string) {
+  const row = await db
     .select({ show: shows })
     .from(shows)
     .innerJoin(screens, eq(screens.id, shows.screenId))
@@ -75,8 +75,8 @@ function showOf(db: DB, theaterId: string, showId: string) {
 }
 
 /** Stop a running (or upcoming) show now — ordering for it closes immediately. */
-export function endShowNow(db: DB, theaterId: string, showId: string, now = new Date()) {
-  const show = showOf(db, theaterId, showId);
+export async function endShowNow(db: DB, theaterId: string, showId: string, now = new Date()) {
+  const show = await showOf(db, theaterId, showId);
   if (show.endsAt <= now) throw new AppError("This show has already ended.", 409);
   // the show ends now, so its ordering window (which closes before the end) is shut too;
   // an upcoming show is pulled back so it never ends before it starts
@@ -93,19 +93,19 @@ export function endShowNow(db: DB, theaterId: string, showId: string, now = new 
 }
 
 /** Delete a show that nobody has ordered for (orders keep a reference to their show). */
-export function deleteShow(db: DB, theaterId: string, showId: string) {
-  const show = showOf(db, theaterId, showId);
-  const n = db.select({ c: sql<number>`count(*)` }).from(orders).where(eq(orders.showId, show.id)).get()!.c;
+export async function deleteShow(db: DB, theaterId: string, showId: string) {
+  const show = await showOf(db, theaterId, showId);
+  const n = (await db.select({ c: sql<number>`count(*)` }).from(orders).where(eq(orders.showId, show.id)).get())!.c;
   if (n > 0) throw new AppError(`This show has ${n} order${n > 1 ? "s" : ""}, so it can't be deleted. Use “End now” instead.`, 409);
-  db.delete(shows).where(eq(shows.id, show.id)).run();
+  await db.delete(shows).where(eq(shows.id, show.id)).run();
   return { id: show.id };
 }
 
 /** Today's and upcoming shows for the admin, with whether ordering is open right now. */
-export function listShows(db: DB, theaterId: string, now = new Date()) {
+export async function listShows(db: DB, theaterId: string, now = new Date()) {
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
-  const rows = db
+  const rows = await db
     .select({ show: shows, screenName: screens.name, orderCount: sql<number>`(select count(*) from ${orders} where ${orders.showId} = ${shows.id})` })
     .from(shows)
     .innerJoin(screens, eq(screens.id, shows.screenId))
@@ -133,4 +133,4 @@ export function listShows(db: DB, theaterId: string, now = new Date()) {
     };
   });
 }
-export type AdminShow = ReturnType<typeof listShows>[number];
+export type AdminShow = Awaited<ReturnType<typeof listShows>>[number];

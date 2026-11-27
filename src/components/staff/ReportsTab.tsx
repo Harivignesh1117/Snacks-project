@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 import { timeLabel } from "@/lib/format";
 import type { listReportedPhones } from "@/lib/orders";
 
-type Reported = ReturnType<typeof listReportedPhones>[number];
+type Reported = Awaited<ReturnType<typeof listReportedPhones>>[number];
 
 const fmtPhone = (p: string) => `${p.slice(0, 5)} ${p.slice(5)}`;
 

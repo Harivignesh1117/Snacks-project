@@ -9,7 +9,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/staff/order
   return handle(async () => {
     const me = await requireStaff(req, ["DELIVERY"]);
     const { id } = await ctx.params;
-    const o = reportFakeOrder(getDb(), me.theaterId, id, me.id);
+    const o = await reportFakeOrder(await getDb(), me.theaterId, id, me.id);
     return Response.json({ id: o.id, status: o.status }, noStore);
   });
 }

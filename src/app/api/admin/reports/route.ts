@@ -9,7 +9,7 @@ import { handle, noStore } from "@/lib/http";
 export async function GET(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
-    return Response.json(listReportedPhones(getDb(), me.theaterId), noStore);
+    return Response.json(await listReportedPhones(await getDb(), me.theaterId), noStore);
   });
 }
 
@@ -18,6 +18,6 @@ export async function POST(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
     const { phone } = z.object({ phone: z.string().min(1) }).parse(await req.json());
-    return Response.json(clearReports(getDb(), me.theaterId, phone), noStore);
+    return Response.json(await clearReports(await getDb(), me.theaterId, phone), noStore);
   });
 }

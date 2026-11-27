@@ -15,6 +15,13 @@
       "when": 1795763849673,
       "tag": "0001_seat_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795778826654,
+      "tag": "0002_staff_login_lockout",
+      "breakpoints": true
     }
   ]
 }

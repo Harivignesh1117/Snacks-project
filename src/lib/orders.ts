@@ -56,7 +56,7 @@ function safeEqual(a: string, b: string) {
 
 // ------------------------------------------------------------------ customer side
 
-export function findOrderableShow(db: DB, screenId: string, now = new Date()) {
+export async function findOrderableShow(db: DB, screenId: string, now = new Date()) {
   const opensBy = new Date(now.getTime() + LIMITS.orderOpensMinsBeforeStart * 60_000);
   const closesAfter = new Date(now.getTime() + LIMITS.orderClosesMinsBeforeEnd * 60_000);
   return db
@@ -67,8 +67,8 @@ export function findOrderableShow(db: DB, screenId: string, now = new Date()) {
     .get();
 }
 
-function loadScreen(db: DB, screenId: string) {
-  const row = db
+async function loadScreen(db: DB, screenId: string) {
+  const row = await db
     .select({ screen: screens, theater: theaters })
     .from(screens)
     .innerJoin(theaters, eq(theaters.id, screens.theaterId))
@@ -78,18 +78,18 @@ function loadScreen(db: DB, screenId: string) {
   return row;
 }
 
-export function getMenuContext(db: DB, screenId: string, rawSeat: string, now = new Date()) {
+export async function getMenuContext(db: DB, screenId: string, rawSeat: string, now = new Date()) {
   // An empty seat is allowed: the customer then picks it on the seat map.
   const seat = rawSeat?.trim() ? seatSchema.safeParse(rawSeat) : null;
   if (seat && !seat.success) throw new AppError(seat.error.issues[0].message);
-  const { screen, theater } = loadScreen(db, screenId);
-  const show = findOrderableShow(db, screen.id, now);
-  const items = db
+  const { screen, theater } = await loadScreen(db, screenId);
+  const show = await findOrderableShow(db, screen.id, now);
+  const items = (await db
     .select()
     .from(menuItems)
     .where(and(eq(menuItems.isAvailable, true), or(eq(menuItems.theaterId, theater.id), isNull(menuItems.theaterId))))
     .orderBy(asc(menuItems.name))
-    .all()
+    .all())
     .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
 
   return {
@@ -120,13 +120,13 @@ export function getMenuContext(db: DB, screenId: string, rawSeat: string, now = 
   };
 }
 
-export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
+export async function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
   const parsed = placeOrderSchema.safeParse(input);
   if (!parsed.success) throw new AppError(parsed.error.issues[0].message);
   const req = parsed.data;
 
-  const { screen, theater } = loadScreen(db, req.screenId);
-  const show = findOrderableShow(db, screen.id, now);
+  const { screen, theater } = await loadScreen(db, req.screenId);
+  const show = await findOrderableShow(db, screen.id, now);
   if (!show) throw new AppError("Ordering is closed for this screen right now.", 409);
 
   const preference = req.deliveryPreference === "INTERVAL" && show.intervalAt && show.intervalAt > now ? "INTERVAL" : "ASAP";
@@ -141,14 +141,14 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
   // Did this phone scan the signed QR sticker on this exact seat?
   const seatVerified = verifySeatToken(screen.id, req.seat, req.seatToken);
 
-  const result = db.transaction((tx) => {
+  const result = await db.transaction(async (tx) => {
     // 1. phones reported by staff for fake orders lose the right to pick a seat by hand, then get blocked
     const since = new Date(now.getTime() - LIMITS.reportWindowDays * 86_400_000);
-    const reports = tx
+    const reports = (await tx
       .select({ c: sql<number>`count(*)` })
       .from(orders)
       .where(and(eq(orders.customerPhone, req.customerPhone), eq(orders.cancelReason, FAKE_ORDER_REASON), gte(orders.createdAt, since)))
-      .get()!.c;
+      .get())!.c;
     if (reports >= LIMITS.reportsToBlock) {
       throw new AppError("Orders from this number are paused after reports from our staff. Please order at the snack counter.", 403);
     }
@@ -157,7 +157,7 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
     }
 
     // 2. one phone, one seat per show: no ordering for a different seat while an order is open
-    const mine = tx
+    const mine = await tx
       .select({ seat: orders.seat })
       .from(orders)
       .where(and(eq(orders.customerPhone, req.customerPhone), eq(orders.showId, show.id), notInArray(orders.status, FINAL)))
@@ -175,17 +175,17 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
     }
 
     // 3. a seat can't be flooded with orders from many phones
-    const seatOpen = tx
+    const seatOpen = (await tx
       .select({ c: sql<number>`count(*)` })
       .from(orders)
       .where(and(eq(orders.showId, show.id), eq(orders.seat, req.seat), notInArray(orders.status, FINAL)))
-      .get()!.c;
+      .get())!.c;
     if (seatOpen >= LIMITS.maxOpenOrdersPerSeat) {
       throw new AppError(`Seat ${req.seat} already has ${seatOpen} orders on the way. Please wait for them to arrive.`, 429);
     }
 
     // Prices ALWAYS come from the database, never from the client
-    const items = tx
+    const items = await tx
       .select()
       .from(menuItems)
       .where(
@@ -208,13 +208,13 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
       );
     }
     const nextNumber =
-      (tx
+      ((await tx
         .select({ n: sql<number | null>`max(${orders.number})` })
         .from(orders)
         .where(eq(orders.theaterId, theater.id))
-        .get()?.n ?? 1000) + 1;
+        .get())?.n ?? 1000) + 1;
 
-    const order = tx
+    const order = await tx
       .insert(orders)
       .values({
         number: nextNumber,
@@ -238,7 +238,7 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
       .returning()
       .get();
 
-    tx.insert(orderItems)
+    await tx.insert(orderItems)
       .values(
         items.map((i) => ({
           orderId: order.id,
@@ -264,8 +264,8 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
   return { orderId: result.id, number: result.number, accessKey: result.accessKey, seatVerified: result.seatVerified };
 }
 
-function loadOrderDetail(db: DB, orderId: string) {
-  const row = db
+async function loadOrderDetail(db: DB, orderId: string) {
+  const row = await db
     .select({ order: orders, screenName: screens.name, theaterName: theaters.name, movieName: shows.movieName, intervalAt: shows.intervalAt, agentName: staff.name })
     .from(orders)
     .innerJoin(screens, eq(screens.id, orders.screenId))
@@ -275,13 +275,13 @@ function loadOrderDetail(db: DB, orderId: string) {
     .where(eq(orders.id, orderId))
     .get();
   if (!row) return null;
-  const lines = db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).all();
+  const lines = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).all();
   return { ...row, lines };
 }
 
 /** Customer view. Requires the secret access key; never exposes staff-only data. */
-export function getOrderForCustomer(db: DB, orderId: string, accessKey: string | null) {
-  const d = loadOrderDetail(db, orderId);
+export async function getOrderForCustomer(db: DB, orderId: string, accessKey: string | null) {
+  const d = await loadOrderDetail(db, orderId);
   if (!d || !accessKey || !safeEqual(accessKey, d.order.accessKey)) throw new AppError("Order not found.", 404);
   const o = d.order;
   return {
@@ -306,21 +306,21 @@ export function getOrderForCustomer(db: DB, orderId: string, accessKey: string |
     lines: d.lines.map((l) => ({ name: l.name, quantity: l.quantity, totalPaise: l.quantity * l.unitPricePaise })),
   };
 }
-export type CustomerOrder = ReturnType<typeof getOrderForCustomer>;
+export type CustomerOrder = Awaited<ReturnType<typeof getOrderForCustomer>>;
 
-export function cancelByCustomer(db: DB, orderId: string, accessKey: string | null) {
-  const current = getOrderForCustomer(db, orderId, accessKey);
+export async function cancelByCustomer(db: DB, orderId: string, accessKey: string | null) {
+  const current = await getOrderForCustomer(db, orderId, accessKey);
   if (current.status !== "PLACED") {
     throw new AppError("The kitchen has already started on this order, so it can't be cancelled now.", 409);
   }
-  applyTransition(db, orderId, "CANCELLED", { cancelReason: "Cancelled by customer" });
+  await applyTransition(db, orderId, "CANCELLED", { cancelReason: "Cancelled by customer" });
   return getOrderForCustomer(db, orderId, accessKey);
 }
 
 // ------------------------------------------------------------------ staff side
 
 /** Atomic status change: only succeeds if the order is still in the expected status. */
-function applyTransition(
+async function applyTransition(
   db: DB,
   orderId: string,
   to: OrderStatus,
@@ -328,8 +328,8 @@ function applyTransition(
   opts: { expectFrom?: OrderStatus; theaterId?: string } = {},
 ) {
   const now = new Date();
-  const updated = db.transaction((tx) => {
-    const cur = tx.select().from(orders).where(eq(orders.id, orderId)).get();
+  const updated = await db.transaction(async (tx) => {
+    const cur = await tx.select().from(orders).where(eq(orders.id, orderId)).get();
     if (!cur || (opts.theaterId && cur.theaterId !== opts.theaterId)) throw new AppError("Order not found.", 404);
     if (opts.expectFrom && cur.status !== opts.expectFrom) {
       throw new AppError("This order was already updated by someone else.", 409);
@@ -350,7 +350,7 @@ function applyTransition(
       if (cur.paymentStatus === "PAID") patch.paymentStatus = "REFUNDED";
     }
     // optimistic concurrency guard on status
-    const row = tx
+    const row = await tx
       .update(orders)
       .set(patch)
       .where(and(eq(orders.id, orderId), eq(orders.status, cur.status)))
@@ -373,7 +373,7 @@ function applyTransition(
   return updated.row;
 }
 
-export function kitchenUpdateStatus(
+export async function kitchenUpdateStatus(
   db: DB,
   theaterId: string,
   orderId: string,
@@ -385,17 +385,17 @@ export function kitchenUpdateStatus(
   });
 }
 
-export function pickUp(db: DB, theaterId: string, orderId: string, agentId: string) {
+export async function pickUp(db: DB, theaterId: string, orderId: string, agentId: string) {
   return applyTransition(db, orderId, "OUT_FOR_DELIVERY", { agentId }, { expectFrom: "READY", theaterId });
 }
 
-export function returnToCounter(db: DB, theaterId: string, orderId: string, agentId: string) {
-  const cur = db.select().from(orders).where(eq(orders.id, orderId)).get();
+export async function returnToCounter(db: DB, theaterId: string, orderId: string, agentId: string) {
+  const cur = await db.select().from(orders).where(eq(orders.id, orderId)).get();
   if (!cur || cur.theaterId !== theaterId || cur.agentId !== agentId) throw new AppError("This order is not assigned to you.", 403);
   return applyTransition(db, orderId, "READY", {}, { expectFrom: "OUT_FOR_DELIVERY", theaterId });
 }
 
-export function confirmDelivery(
+export async function confirmDelivery(
   db: DB,
   theaterId: string,
   orderId: string,
@@ -403,7 +403,7 @@ export function confirmDelivery(
   otp: string,
   paymentCollected: boolean,
 ) {
-  const cur = db.select().from(orders).where(eq(orders.id, orderId)).get();
+  const cur = await db.select().from(orders).where(eq(orders.id, orderId)).get();
   if (!cur || cur.theaterId !== theaterId) throw new AppError("Order not found.", 404);
   if (cur.status !== "OUT_FOR_DELIVERY" || cur.agentId !== agentId) throw new AppError("This order is not assigned to you.", 403);
   if (!safeEqual(otp.trim(), cur.otp)) throw new AppError("Wrong OTP. Ask the customer to check the code on their phone.", 422);
@@ -415,9 +415,9 @@ export function confirmDelivery(
 export const REPORT_CLEARED_REASON = "Reported at the seat, later cleared by the manager";
 
 /** Phone numbers with staff reports inside the look-back window, and what each one can still do. */
-export function listReportedPhones(db: DB, theaterId: string, now = new Date()) {
+export async function listReportedPhones(db: DB, theaterId: string, now = new Date()) {
   const since = new Date(now.getTime() - LIMITS.reportWindowDays * 86_400_000);
-  const rows = db
+  const rows = await db
     .select({
       phone: orders.customerPhone,
       reports: sql<number>`count(*)`,
@@ -439,32 +439,32 @@ export function listReportedPhones(db: DB, theaterId: string, now = new Date()) 
 }
 
 /** Manager forgives a number (e.g. staff reported the wrong seat): its reports stop counting. */
-export function clearReports(db: DB, theaterId: string, rawPhone: string) {
+export async function clearReports(db: DB, theaterId: string, rawPhone: string) {
   const phone = phoneSchema.safeParse(rawPhone);
   if (!phone.success) throw new AppError("Invalid phone number.");
-  const res = db
+  const res = await db
     .update(orders)
     .set({ cancelReason: REPORT_CLEARED_REASON })
     .where(and(eq(orders.theaterId, theaterId), eq(orders.customerPhone, phone.data), eq(orders.cancelReason, FAKE_ORDER_REASON)))
     .run();
-  if (res.changes === 0) throw new AppError("No reports found for this number.", 404);
-  return { phone: phone.data, cleared: res.changes };
+  if (res.rowsAffected === 0) throw new AppError("No reports found for this number.", 404);
+  return { phone: phone.data, cleared: res.rowsAffected };
 }
 
 /**
  * Delivery staff reached the seat and the person sitting there says they didn't order.
  * The order is cancelled and counts as a strike against the ordering phone.
  */
-export function reportFakeOrder(db: DB, theaterId: string, orderId: string, agentId: string) {
-  const cur = db.select().from(orders).where(eq(orders.id, orderId)).get();
+export async function reportFakeOrder(db: DB, theaterId: string, orderId: string, agentId: string) {
+  const cur = await db.select().from(orders).where(eq(orders.id, orderId)).get();
   if (!cur || cur.theaterId !== theaterId) throw new AppError("Order not found.", 404);
   if (cur.status !== "OUT_FOR_DELIVERY" || cur.agentId !== agentId) throw new AppError("This order is not assigned to you.", 403);
   return applyTransition(db, orderId, "CANCELLED", { cancelReason: FAKE_ORDER_REASON }, { expectFrom: "OUT_FOR_DELIVERY", theaterId });
 }
 
 /** Staff card — no OTP, no access key. */
-export function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderStatus[] = ACTIVE_STATUSES) {
-  const rows = db
+export async function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderStatus[] = ACTIVE_STATUSES) {
+  const rows = await db
     .select({ order: orders, screenName: screens.name, movieName: shows.movieName, intervalAt: shows.intervalAt, agentName: staff.name })
     .from(orders)
     .innerJoin(screens, eq(screens.id, orders.screenId))
@@ -475,7 +475,7 @@ export function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderSta
     .limit(500)
     .all();
   const ids = rows.map((r) => r.order.id);
-  const lines = ids.length ? db.select().from(orderItems).where(inArray(orderItems.orderId, ids)).all() : [];
+  const lines = ids.length ? await db.select().from(orderItems).where(inArray(orderItems.orderId, ids)).all() : [];
   return rows.map(({ order: o, ...r }) => ({
     id: o.id,
     number: o.number,
@@ -499,12 +499,12 @@ export function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderSta
     lines: lines.filter((l) => l.orderId === o.id).map((l) => ({ id: l.id, name: l.name, quantity: l.quantity })),
   }));
 }
-export type StaffOrder = ReturnType<typeof listOrdersForStaff>[number];
+export type StaffOrder = Awaited<ReturnType<typeof listOrdersForStaff>>[number];
 
-export function todaySummary(db: DB, theaterId: string) {
+export async function todaySummary(db: DB, theaterId: string) {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  const rows = db
+  const rows = await db
     .select({ status: orders.status, c: sql<number>`count(*)`, total: sql<number>`coalesce(sum(${orders.totalPaise}),0)` })
     .from(orders)
     .where(and(eq(orders.theaterId, theaterId), gte(orders.createdAt, start)))

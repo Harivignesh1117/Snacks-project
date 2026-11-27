@@ -10,16 +10,16 @@ import { handle, noStore } from "@/lib/http";
 export async function GET(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
-    const db = getDb();
-    const menu = db
+    const db = await getDb();
+    const menu = await db
       .select()
       .from(menuItems)
       .where(or(eq(menuItems.theaterId, me.theaterId), isNull(menuItems.theaterId)))
       .orderBy(asc(menuItems.category), asc(menuItems.name))
       .all();
-    const scr = db.select().from(screens).where(eq(screens.theaterId, me.theaterId)).orderBy(asc(screens.name)).all();
+    const scr = await db.select().from(screens).where(eq(screens.theaterId, me.theaterId)).orderBy(asc(screens.name)).all();
     const now = new Date();
-    const upcoming = db
+    const upcoming = await db
       .select({ show: shows, screenName: screens.name })
       .from(shows)
       .innerJoin(screens, eq(screens.id, shows.screenId))
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       .all();
     return Response.json(
       {
-        summary: todaySummary(db, me.theaterId),
+        summary: await todaySummary(db, me.theaterId),
         menu,
         screens: scr,
         shows: upcoming.map((u) => ({ ...u.show, screenName: u.screenName })),

@@ -10,7 +10,7 @@ export async function GET() {
   if (process.env.NODE_ENV === "production" && process.env.DEMO_MODE !== "1") {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
-  const rows = getDb()
+  const rows = await (await getDb())
     .select({ id: screens.id, name: screens.name, theater: theaters.name })
     .from(screens)
     .innerJoin(theaters, eq(theaters.id, screens.theaterId))

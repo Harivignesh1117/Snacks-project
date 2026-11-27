@@ -21,26 +21,36 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-// --- naive in-memory brute-force guard (per username) ---
-const attempts = new Map<string, { count: number; until: number }>();
+const MAX_WRONG_PINS = 5;
+const LOCK_MINUTES = 5;
 
+/**
+ * PIN login. Wrong attempts are counted on the staff row (not in memory), so the
+ * 5-wrong-PINs lock holds on serverless hosts where every request may hit a new instance.
+ */
 export async function login(db: DB, username: string, pin: string) {
-  const a = attempts.get(username);
-  if (a && a.until > Date.now()) throw new AppError("Too many attempts. Try again in a few minutes.", 429);
-
-  const row = db
+  const row = await db
     .select({ s: staff, theaterName: theaters.name })
     .from(staff)
     .innerJoin(theaters, eq(theaters.id, staff.theaterId))
     .where(eq(staff.username, username))
     .get();
+  const now = new Date();
+  if (row?.s.lockedUntil && row.s.lockedUntil > now) throw new AppError(`Too many attempts. Try again in ${LOCK_MINUTES} minutes.`, 429);
+
   const ok = row && row.s.active && (await bcrypt.compare(pin, row.s.pinHash));
   if (!ok) {
-    const count = (a?.count ?? 0) + 1;
-    attempts.set(username, { count, until: count >= 5 ? Date.now() + 5 * 60_000 : 0 });
+    if (row) {
+      const count = row.s.failedLogins + 1;
+      await db
+        .update(staff)
+        .set(count >= MAX_WRONG_PINS ? { failedLogins: 0, lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000) } : { failedLogins: count })
+        .where(eq(staff.id, row.s.id))
+        .run();
+    }
     throw new AppError("Wrong username or PIN.", 401);
   }
-  attempts.delete(username);
+  if (row.s.failedLogins || row.s.lockedUntil) await db.update(staff).set({ failedLogins: 0, lockedUntil: null }).where(eq(staff.id, row.s.id)).run();
 
   const session: StaffSession = {
     id: row.s.id,

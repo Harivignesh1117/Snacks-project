@@ -13,7 +13,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/show
     const me = await requireStaff(req, ["ADMIN"]);
     patchSchema.parse(await req.json());
     const { id } = await ctx.params;
-    return Response.json(endShowNow(getDb(), me.theaterId, id), noStore);
+    return Response.json(await endShowNow(await getDb(), me.theaterId, id), noStore);
   });
 }
 
@@ -22,6 +22,6 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/sho
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
     const { id } = await ctx.params;
-    return Response.json(deleteShow(getDb(), me.theaterId, id), noStore);
+    return Response.json(await deleteShow(await getDb(), me.theaterId, id), noStore);
   });
 }

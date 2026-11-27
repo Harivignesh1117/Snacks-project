@@ -8,7 +8,7 @@ import { handle, noStore } from "@/lib/http";
 export async function GET(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
-    return Response.json(listShows(getDb(), me.theaterId), noStore);
+    return Response.json(await listShows(await getDb(), me.theaterId), noStore);
   });
 }
 
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   return handle(async () => {
     const me = await requireStaff(req, ["ADMIN"]);
-    const show = createShow(getDb(), me.theaterId, await req.json());
+    const show = await createShow(await getDb(), me.theaterId, await req.json());
     return Response.json(show, { status: 201, ...noStore });
   });
 }

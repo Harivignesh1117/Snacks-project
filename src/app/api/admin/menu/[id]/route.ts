@@ -18,10 +18,10 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/menu
     const me = await requireStaff(req, ["ADMIN"]);
     const { id } = await ctx.params;
     const patch = patchSchema.parse(await req.json());
-    const db = getDb();
-    const item = db.select().from(menuItems).where(eq(menuItems.id, id)).get();
+    const db = await getDb();
+    const item = await db.select().from(menuItems).where(eq(menuItems.id, id)).get();
     if (!item || (item.theaterId && item.theaterId !== me.theaterId)) throw new AppError("Item not found.", 404);
-    const updated = db.update(menuItems).set(patch).where(eq(menuItems.id, id)).returning().get();
+    const updated = await db.update(menuItems).set(patch).where(eq(menuItems.id, id)).returning().get();
     return Response.json(updated, noStore);
   });
 }

@@ -29,6 +29,13 @@ export async function api<T>(url: string, init?: RequestInit & { json?: unknown 
  * Subscribe to a Server-Sent Events endpoint. Calls `onEvent` for every `order` event,
  * and also on a slow fallback interval so the screen never goes stale if SSE drops.
  */
+/**
+ * Serverless hosts (Vercel) can't keep a live connection open or share events between
+ * instances, so there the screens simply re-check every few seconds instead of using SSE.
+ */
+const POLL_ONLY = !!process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NEXT_PUBLIC_LIVE_MODE === "poll";
+const POLL_MS = 4_000;
+
 export function useLiveEvents(url: string | null, onEvent: (data: unknown) => void, fallbackMs = 20_000) {
   const cb = useRef(onEvent);
   const [connected, setConnected] = useState(false);
@@ -38,7 +45,21 @@ export function useLiveEvents(url: string | null, onEvent: (data: unknown) => vo
   });
 
   useEffect(() => {
-    if (!url) return;
+    if (!url || !POLL_ONLY) return;
+    // polling mode: refresh often, and immediately when the screen comes back
+    const timer = setInterval(() => document.visibilityState === "visible" && cb.current(null), POLL_MS);
+    const onVisible = () => document.visibilityState === "visible" && cb.current(null);
+    document.addEventListener("visibilitychange", onVisible);
+    const live = setTimeout(() => setConnected(true), 0);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(live);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [url]);
+
+  useEffect(() => {
+    if (!url || POLL_ONLY) return;
     const es = new EventSource(url);
     es.addEventListener("ready", () => setConnected(true));
     es.addEventListener("order", (e) => {

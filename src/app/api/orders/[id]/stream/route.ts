@@ -8,7 +8,7 @@ import { handle } from "@/lib/http";
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/orders/[id]/stream">) {
   return handle(async () => {
     const { id } = await ctx.params;
-    getOrderForCustomer(getDb(), id, req.nextUrl.searchParams.get("k")); // throws 404 on bad key
+    await getOrderForCustomer(await getDb(), id, req.nextUrl.searchParams.get("k")); // throws 404 on bad key
     return sseResponse(channels.order(id), req.signal);
   });
 }

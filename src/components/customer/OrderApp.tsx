@@ -9,7 +9,7 @@ import { CATEGORY_EMOJI, money, timeLabel } from "@/lib/format";
 import SeatPicker from "./SeatPicker";
 import { AppBar, SeatChip, ScreenBanner } from "@/components/ui/Hall";
 
-type Menu = ReturnType<typeof getMenuContext>;
+type Menu = Awaited<ReturnType<typeof getMenuContext>>;
 type Item = Menu["items"][number];
 type Flyer = { id: number; x: number; y: number; dx: number; dy: number; emoji: string };
 const MAX_QTY = 10;
