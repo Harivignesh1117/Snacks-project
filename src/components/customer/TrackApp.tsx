@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import type { CustomerOrder } from "@/lib/orders";
 import { api, useLiveEvents } from "@/lib/client";
 import { money, PAYMENT_LABEL, STATUS_LABEL, timeLabel } from "@/lib/format";
+import { LedHeading, ScreenBanner, SeatChip } from "@/components/ui/Hall";
 
 const STEPS = [
   { status: "PLACED", label: "Order placed", icon: "📝" },
@@ -62,15 +63,15 @@ export default function TrackApp() {
   if (error && !order) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="text-6xl">🎟️</div>
+        <p className="exit-text text-sm font-black tracking-[0.3em]">ORDER NOT FOUND</p>
         <p className="text-ink-400">{error}</p>
-        <Link href="/" className="rounded-xl border border-ink-700 px-5 py-2.5 font-semibold">
+        <Link href="/" className="rounded-xl border border-white/15 px-5 py-2.5 font-semibold">
           Go home
         </Link>
       </main>
     );
   }
-  if (!order) return <main className="mx-auto min-h-dvh max-w-md animate-pulse p-4"><div className="h-40 rounded-2xl bg-ink-800" /></main>;
+  if (!order) return <main className="mx-auto min-h-dvh max-w-md px-4 pt-24"><div className="screen-panel h-28 animate-pulse" /></main>;
 
   const currentIdx = STEPS.findIndex((s) => s.status === order.status);
   const cancelled = order.status === "CANCELLED";
@@ -94,47 +95,47 @@ export default function TrackApp() {
   })();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))]">
-      <div className="flex items-center justify-between text-xs text-ink-400">
+    <main className="mx-auto min-h-dvh max-w-md px-4 pb-10 pt-[max(5.6rem,calc(env(safe-area-inset-top)+4.6rem))]">
+      <div className="mb-2 flex items-center justify-between text-xs text-ink-400">
         <span>
           Order #{order.number} · {order.theaterName}
         </span>
         {!final && (
           <span className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${live ? "bg-green-500" : "bg-zinc-500"}`} /> {live ? "Live" : "Updating"}
+            <span className={`led-dot ${live ? "" : "led-dot-off"}`} /> {live ? "Live" : "Updating"}
           </span>
         )}
       </div>
 
-      <section key={flash} className={`mt-3 rounded-3xl border border-ink-700 bg-ink-900 p-5 text-center ${flash ? "flash-in" : ""}`}>
-        <div className="text-5xl">{cancelled ? "❌" : STEPS[Math.max(currentIdx, 0)].icon}</div>
-        <h1 className="mt-2 text-2xl font-extrabold">{cancelled ? "Order cancelled" : STATUS_LABEL[order.status]}</h1>
-        <p className="mt-1 text-sm text-ink-400">{sub}</p>
-        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink-800 px-4 py-1.5 text-sm">
-          🎬 {order.screenName} · <b className="text-brand-400">Seat {order.seat}</b>
-        </div>
-      </section>
+      <div key={flash} className={flash ? "flash-in rounded-md" : ""}>
+        <ScreenBanner
+          eyebrow={`${cancelled ? "❌" : STEPS[Math.max(currentIdx, 0)].icon}  ${order.screenName}`}
+          title={cancelled ? "Order cancelled" : STATUS_LABEL[order.status]}
+          subtitle={sub}
+          aside={<SeatChip seat={order.seat} gold={!cancelled} />}
+        />
+      </div>
 
       {order.otp && (
-        <section className="mt-4 rounded-3xl bg-gradient-to-br from-brand-500 to-[#ff5e3a] p-5 text-center text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] opacity-90">Delivery OTP</p>
-          <p className="my-1 font-mono text-5xl font-black tracking-[0.4em]">{order.otp}</p>
-          <p className="text-xs opacity-90">Share only with the staff member at your seat</p>
+        <section className="leather fade-up rounded-2xl p-5 text-center">
+          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-white/55">Delivery OTP</p>
+          <p className="gold-text my-1 pl-[0.4em] font-mono text-5xl font-black tracking-[0.4em]">{order.otp}</p>
+          <p className="text-xs text-white/55">Share only with the staff member at your seat</p>
         </section>
       )}
 
       {!cancelled && (
-        <ol className="mt-4 rounded-3xl border border-ink-700 bg-ink-900 p-4">
+        <ol className="panel mt-4 rounded-2xl p-4">
           {STEPS.map((s, i) => {
             const state = delivered || i < currentIdx ? "done" : i === currentIdx ? "current" : "todo";
             return (
               <li key={s.status} className="relative flex items-center gap-3 py-2">
                 {i < STEPS.length - 1 && (
-                  <span className={`absolute left-[17px] top-11 h-4 w-0.5 ${state === "done" ? "bg-green-600" : "bg-ink-700"}`} />
+                  <span className={`absolute left-[17px] top-11 h-4 w-0.5 ${state === "done" ? "bg-led-500 shadow-[0_0_6px_#3d8bff]" : "bg-ink-700"}`} />
                 )}
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full text-lg ${
-                    state === "done" ? "bg-green-600/20" : state === "current" ? "ping-soft bg-brand-500" : "bg-ink-800 opacity-40 grayscale"
+                    state === "done" ? "leather led-text text-base font-black" : state === "current" ? "ping-led bg-gold-400 text-black" : "bg-ink-800 opacity-40 grayscale"
                   }`}
                 >
                   {state === "done" ? "✓" : s.icon}
@@ -146,8 +147,8 @@ export default function TrackApp() {
         </ol>
       )}
 
-      <section className="mt-4 rounded-3xl border border-ink-700 bg-ink-900 p-4">
-        <h2 className="mb-2 font-bold">Items</h2>
+      <section className="panel mt-4 rounded-2xl p-4">
+        <LedHeading className="mb-2">Items</LedHeading>
         {order.lines.map((l, i) => (
           <div key={i} className="flex justify-between py-1 text-sm">
             <span>
@@ -156,7 +157,7 @@ export default function TrackApp() {
             <span>{money(l.totalPaise)}</span>
           </div>
         ))}
-        <div className="mt-2 flex justify-between border-t border-ink-700 pt-2">
+        <div className="mt-2 flex justify-between border-t border-white/[0.08] pt-2">
           <span className="text-sm text-ink-400">
             {PAYMENT_LABEL[order.paymentMode]} · {order.paymentStatus === "PAID" ? "Paid ✅" : "Pay on delivery"}
           </span>
@@ -164,18 +165,18 @@ export default function TrackApp() {
         </div>
       </section>
 
-      {error && <p className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>}
 
       <div className="mt-5 space-y-3">
         {order.status === "PLACED" && (
-          <button disabled={busy} onClick={cancel} className="h-12 w-full rounded-2xl border border-ink-700 font-semibold text-zinc-300 disabled:opacity-50">
+          <button disabled={busy} onClick={cancel} className="h-12 w-full rounded-2xl border border-red-500/30 font-semibold text-red-300 transition hover:bg-red-500/10 disabled:opacity-50">
             Cancel order
           </button>
         )}
         <Link
           href={`/order?s=${order.screenId}&seat=${order.seat}`}
           className={`flex h-12 w-full items-center justify-center rounded-2xl font-bold ${
-            final ? "bg-brand-500 text-white" : "border border-ink-700 text-zinc-300"
+            final ? "bg-brand-500 text-white" : "border border-white/15 text-zinc-300 hover:bg-white/5"
           }`}
         >
           {final ? "Order something else" : "+ Add more items (new order)"}

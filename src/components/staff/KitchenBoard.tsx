@@ -6,6 +6,7 @@ import type { OrderEvent } from "@/lib/events";
 import { api, beep, useLiveEvents, useStaff, useTick } from "@/lib/client";
 import { minutesSince, money, PAYMENT_LABEL, timeLabel } from "@/lib/format";
 import StaffShell from "./StaffShell";
+import { SeatCheck, SeatChip } from "@/components/ui/Hall";
 
 const COLUMNS = [
   { key: "new", label: "New", statuses: ["PLACED"], accent: "border-t-brand-500" },
@@ -86,7 +87,7 @@ export default function KitchenBoard() {
               setSound((s) => !s);
               if (!sound) beep();
             }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${sound ? "bg-green-600 text-white" : "bg-white text-zinc-600"}`}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${sound ? "bg-green-600 text-white" : "bg-white/10 text-zinc-300"}`}
           >
             {sound ? "🔔 Sound on" : "🔕 Sound off"}
           </button>
@@ -96,12 +97,12 @@ export default function KitchenBoard() {
           {COLUMNS.map((col) => {
             const list = orders.filter((o) => (col.statuses as readonly string[]).includes(o.status));
             return (
-              <section key={col.key} className={`min-h-[40vh] rounded-2xl border-t-4 bg-zinc-200/70 p-2 ${col.accent}`}>
+              <section key={col.key} className={`min-h-[40vh] rounded-2xl border border-t-4 border-white/[0.07] bg-ink-900 p-2 ${col.accent}`}>
                 <header className="mb-2 flex items-center justify-between px-1 font-bold">
                   <span>{col.label}</span>
-                  <span className="rounded-full bg-white px-2.5 text-sm">{list.length}</span>
+                  <span className="rounded-full bg-white/10 px-2.5 text-sm">{list.length}</span>
                 </header>
-                {list.length === 0 && <p className="py-8 text-center text-sm text-zinc-400">Nothing here</p>}
+                {list.length === 0 && <p className="py-8 text-center text-sm text-ink-400">Nothing here</p>}
                 {list.map((o) => (
                   <OrderCard key={o.id} o={o} busy={busy === o.id} onNext={(to) => move(o, to)} onCancel={() => setCancelFor(o)} />
                 ))}
@@ -112,7 +113,7 @@ export default function KitchenBoard() {
       </div>
 
       {toast && (
-        <div className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-2xl">{toast}</div>
+        <div className="leather fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-xl px-4 py-3 text-sm font-semibold text-white">{toast}</div>
       )}
 
       {cancelFor && (
@@ -135,22 +136,23 @@ function OrderCard({ o, busy, onNext, onCancel }: { o: StaffOrder; busy: boolean
   const late = age >= 15 && ["PLACED", "ACCEPTED", "PREPARING"].includes(o.status);
   const next = NEXT[o.status];
   return (
-    <article className={`mb-2 rounded-xl bg-white p-3 shadow-sm ${late ? "ring-2 ring-red-500" : ""}`}>
+    <article className={`leather mb-2 rounded-xl p-3 ${late ? "outline-2 outline-red-500" : ""}`}>
       <div className="flex items-center gap-3">
-        <div className="min-w-16 rounded-lg bg-zinc-900 px-2 py-1 text-center text-2xl font-black text-white">{o.seat}</div>
+        <SeatChip seat={o.seat} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{o.screenName}</p>
-          <p className="text-xs text-zinc-500">
-            #{o.number} · {age < 1 ? "just now" : `${age} min ago`} {late && <b className="text-red-600">· LATE</b>}
+          <p className="text-xs text-ink-400">
+            #{o.number} · {age < 1 ? "just now" : `${age} min ago`} {late && <b className="exit-text">· LATE</b>}
           </p>
         </div>
       </div>
 
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <SeatCheck verified={o.seatVerified} />
         {o.deliveryPreference === "INTERVAL" ? (
-          <span className="rounded bg-blue-50 px-1.5 py-0.5 text-xs font-bold text-blue-700">⏰ At interval {timeLabel(o.intervalAt)}</span>
+          <span className="rounded bg-led-500/15 px-1.5 py-0.5 text-xs font-bold text-led-300">⏰ At interval {timeLabel(o.intervalAt)}</span>
         ) : (
-          <span className="rounded bg-orange-50 px-1.5 py-0.5 text-xs font-bold text-orange-700">⚡ ASAP</span>
+          <span className="rounded bg-brand-500/15 px-1.5 py-0.5 text-xs font-bold text-brand-400">⚡ ASAP</span>
         )}
       </div>
 
@@ -161,8 +163,8 @@ function OrderCard({ o, busy, onNext, onCancel }: { o: StaffOrder; busy: boolean
           </li>
         ))}
       </ul>
-      {o.instructions && <p className="mt-2 rounded-md bg-yellow-50 px-2 py-1 text-xs">📝 {o.instructions}</p>}
-      <p className="mt-2 text-xs text-zinc-500">
+      {o.instructions && <p className="mt-2 rounded-md bg-amber-400/10 px-2 py-1 text-xs text-amber-100">📝 {o.instructions}</p>}
+      <p className="mt-2 text-xs text-ink-400">
         {money(o.totalPaise)} · {PAYMENT_LABEL[o.paymentMode]}
         {o.agentName && ` · 🏃 ${o.agentName}`}
       </p>
@@ -174,7 +176,7 @@ function OrderCard({ o, busy, onNext, onCancel }: { o: StaffOrder; busy: boolean
               {next.label}
             </button>
           )}
-          <button disabled={busy} onClick={onCancel} className="h-10 rounded-lg px-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
+          <button disabled={busy} onClick={onCancel} className="h-10 rounded-lg px-3 text-sm font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50">
             Cancel
           </button>
         </div>
@@ -188,22 +190,22 @@ const REASONS = ["Item not available", "Customer not at seat", "Duplicate order"
 function CancelDialog({ order, onClose, onConfirm }: { order: StaffOrder; onClose: () => void; onConfirm: (reason: string) => void }) {
   const [reason, setReason] = useState(REASONS[0]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="panel w-full max-w-sm rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-extrabold">
           Cancel #{order.number} · Seat {order.seat}?
         </h2>
-        <p className="text-sm text-zinc-500">The customer will see this reason.</p>
+        <p className="text-sm text-ink-400">The customer will see this reason.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {REASONS.map((r) => (
-            <button key={r} onClick={() => setReason(r)} className={`rounded-full border px-3 py-1 text-sm ${reason === r ? "border-red-600 bg-red-50 text-red-700" : "border-zinc-300"}`}>
+            <button key={r} onClick={() => setReason(r)} className={`rounded-full border px-3 py-1 text-sm ${reason === r ? "border-red-500 bg-red-500/15 text-red-200" : "border-white/15 text-zinc-300"}`}>
               {r}
             </button>
           ))}
         </div>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={255} className="mt-3 h-11 w-full rounded-xl border border-zinc-300 px-3" />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={255} className="dark-input mt-3" />
         <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="h-11 flex-1 rounded-xl border border-zinc-300 font-semibold">
+          <button onClick={onClose} className="h-11 flex-1 rounded-xl border border-white/15 font-semibold">
             Keep
           </button>
           <button onClick={() => onConfirm(reason)} className="h-11 flex-1 rounded-xl bg-red-600 font-bold text-white">

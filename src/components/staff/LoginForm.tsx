@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, type StaffMe } from "@/lib/client";
+import { ScreenBanner } from "@/components/ui/Hall";
 
 const HOME: Record<StaffMe["role"], string> = { KITCHEN: "/kitchen", DELIVERY: "/delivery", ADMIN: "/admin" };
 
@@ -28,13 +29,12 @@ export default function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-zinc-100 p-4 text-zinc-900">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
-        <div className="text-4xl">🍿</div>
-        <h1 className="mt-2 text-2xl font-extrabold">Staff login</h1>
-        <p className="text-sm text-zinc-500">Kitchen, delivery and managers</p>
+    <main className="flex min-h-dvh items-center justify-center p-4">
+      <form onSubmit={submit} className="w-full max-w-sm">
+        <ScreenBanner eyebrow="Seat Snacks · Staff" title="Staff login" subtitle="Kitchen, delivery and managers" />
+        <div className="panel fade-up rounded-2xl p-5" style={{ animationDelay: "0.1s" }}>
 
-        <label className="mt-5 block text-sm font-semibold">
+        <label className="block text-sm font-semibold text-zinc-300">
           Username
           <input
             autoFocus
@@ -42,10 +42,10 @@ export default function LoginForm() {
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="mt-1 h-12 w-full rounded-xl border border-zinc-300 px-3 text-base outline-none focus:border-brand-500"
+            className="dark-input mt-1 !h-12 text-base"
           />
         </label>
-        <label className="mt-3 block text-sm font-semibold">
+        <label className="mt-3 block text-sm font-semibold text-zinc-300">
           PIN
           <input
             type="password"
@@ -54,15 +54,16 @@ export default function LoginForm() {
             maxLength={6}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            className="mt-1 h-12 w-full rounded-xl border border-zinc-300 px-3 text-center font-mono text-2xl tracking-[0.5em] outline-none focus:border-brand-500"
+            className="dark-input mt-1 !h-12 text-center font-mono text-2xl tracking-[0.5em]"
           />
         </label>
 
-        {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+        {err && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{err}</p>}
 
-        <button disabled={busy || !username || pin.length < 4} className="mt-5 h-12 w-full rounded-xl bg-brand-500 font-bold text-white disabled:opacity-50">
+        <button disabled={busy || !username || pin.length < 4} className="mt-5 h-12 w-full rounded-xl bg-brand-500 font-bold text-white transition hover:bg-brand-600 disabled:opacity-50">
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        </div>
       </form>
     </main>
   );

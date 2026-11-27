@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./cinema.css";
+import { HallBackdrop } from "@/components/ui/Hall";
 
 export const metadata: Metadata = {
   title: { default: "Seat Snacks", template: "%s · Seat Snacks" },
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b10",
+  themeColor: "#08080a",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -18,7 +20,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <HallBackdrop />
+        {children}
+      </body>
     </html>
   );
 }

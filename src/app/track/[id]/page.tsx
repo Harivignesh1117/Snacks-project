@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Track your order" };
 
 export default function TrackPage() {
   return (
-    <Suspense fallback={<main className="mx-auto min-h-dvh max-w-md animate-pulse p-4"><div className="h-40 rounded-2xl bg-ink-800" /></main>}>
+    <Suspense fallback={<main className="mx-auto min-h-dvh max-w-md px-4 pt-24"><div className="screen-panel h-28 animate-pulse" /></main>}>
       <TrackApp />
     </Suspense>
   );

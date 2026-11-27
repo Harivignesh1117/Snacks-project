@@ -125,3 +125,28 @@ export function beep() {
     /* audio not allowed */
   }
 }
+
+// ---------- seat QR signatures remembered on this phone ----------
+// Scanning a seat's QR gives a signed token for that seat. Keeping it means re-opening the
+// menu later for the same seat (e.g. from the tracking page) still counts as a scanned seat.
+const SEAT_TOKENS = "seatSnacks.seatTokens";
+
+export function loadSeatTokens(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(SEAT_TOKENS) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function rememberSeatToken(screenId: string, seat: string, token: string) {
+  try {
+    const all = loadSeatTokens();
+    all[`${screenId}:${seat}`] = token;
+    // keep only the most recent few
+    const entries = Object.entries(all).slice(-20);
+    localStorage.setItem(SEAT_TOKENS, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    /* private mode */
+  }
+}

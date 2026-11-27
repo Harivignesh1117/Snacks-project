@@ -93,6 +93,8 @@ export const orders = sqliteTable(
     screenId: text("screen_id").notNull().references(() => screens.id),
     showId: text("show_id").notNull().references(() => shows.id),
     seat: text("seat").notNull(),
+    /** true when the phone scanned the signed QR sticker on this seat */
+    seatVerified: integer("seat_verified", { mode: "boolean" }).notNull().default(false),
     customerName: text("customer_name").notNull(),
     customerPhone: text("customer_phone").notNull(),
     status: text("status", { enum: ORDER_STATUSES }).notNull().default("PLACED"),
@@ -117,6 +119,7 @@ export const orders = sqliteTable(
     uniqueIndex("orders_theater_number_uq").on(t.theaterId, t.number),
     index("orders_theater_status_idx").on(t.theaterId, t.status),
     index("orders_phone_show_idx").on(t.customerPhone, t.showId),
+    index("orders_show_seat_idx").on(t.showId, t.seat),
   ],
 );
 

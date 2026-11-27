@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { publishOrderEvent } from "./events";
 import { LIMITS, placeOrderSchema, seatSchema, type PlaceOrderInput } from "./validation";
+import { verifySeatToken } from "./seatToken";
 
 export class AppError extends Error {
   constructor(
@@ -32,7 +33,7 @@ export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   ACCEPTED: ["PREPARING", "CANCELLED"],
   PREPARING: ["READY", "CANCELLED"],
   READY: ["OUT_FOR_DELIVERY", "CANCELLED"],
-  OUT_FOR_DELIVERY: ["DELIVERED", "READY"], // READY = agent returns it to the counter
+  OUT_FOR_DELIVERY: ["DELIVERED", "READY", "CANCELLED"], // READY = agent returns it to the counter; CANCELLED = reported as a fake order
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -40,6 +41,9 @@ export const ACTIVE_STATUSES: OrderStatus[] = ["PLACED", "ACCEPTED", "PREPARING"
 const FINAL: OrderStatus[] = ["DELIVERED", "CANCELLED"];
 
 export const canTransition = (from: OrderStatus, to: OrderStatus) => TRANSITIONS[from].includes(to);
+
+/** Cancel reason recorded when delivery staff report that the person at the seat didn't order. Counted as a strike against the phone. */
+export const FAKE_ORDER_REASON = "Reported at the seat: the person sitting there did not place this order";
 
 const newOtp = () => String(randomInt(1000, 10000));
 const newAccessKey = () => randomBytes(24).toString("base64url");
@@ -75,8 +79,9 @@ function loadScreen(db: DB, screenId: string) {
 }
 
 export function getMenuContext(db: DB, screenId: string, rawSeat: string, now = new Date()) {
-  const seat = seatSchema.safeParse(rawSeat ?? "");
-  if (!seat.success) throw new AppError(seat.error.issues[0].message);
+  // An empty seat is allowed: the customer then picks it on the seat map.
+  const seat = rawSeat?.trim() ? seatSchema.safeParse(rawSeat) : null;
+  if (seat && !seat.success) throw new AppError(seat.error.issues[0].message);
   const { screen, theater } = loadScreen(db, screenId);
   const show = findOrderableShow(db, screen.id, now);
   const items = db
@@ -89,8 +94,8 @@ export function getMenuContext(db: DB, screenId: string, rawSeat: string, now = 
 
   return {
     theater: { id: theater.id, name: theater.name },
-    screen: { id: screen.id, name: screen.name },
-    seat: seat.data,
+    screen: { id: screen.id, name: screen.name, totalSeats: screen.totalSeats },
+    seat: seat?.data ?? null,
     show: show
       ? {
           id: show.id,
@@ -133,20 +138,50 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
   if ([...qty.values()].some((q) => q > LIMITS.maxQtyPerLine)) throw new AppError("Invalid quantity in cart.");
   if (totalQty > LIMITS.maxItemsPerOrder) throw new AppError(`Maximum ${LIMITS.maxItemsPerOrder} items per order.`);
 
+  // Did this phone scan the signed QR sticker on this exact seat?
+  const seatVerified = verifySeatToken(screen.id, req.seat, req.seatToken);
+
   const result = db.transaction((tx) => {
-    const open = tx
+    // 1. phones reported by staff for fake orders lose the right to pick a seat by hand, then get blocked
+    const since = new Date(now.getTime() - LIMITS.reportWindowDays * 86_400_000);
+    const reports = tx
       .select({ c: sql<number>`count(*)` })
       .from(orders)
-      .where(
-        and(
-          eq(orders.customerPhone, req.customerPhone),
-          eq(orders.showId, show.id),
-          notInArray(orders.status, FINAL),
-        ),
-      )
+      .where(and(eq(orders.customerPhone, req.customerPhone), eq(orders.cancelReason, FAKE_ORDER_REASON), gte(orders.createdAt, since)))
       .get()!.c;
+    if (reports >= LIMITS.reportsToBlock) {
+      throw new AppError("Orders from this number are paused after reports from our staff. Please order at the snack counter.", 403);
+    }
+    if (reports >= LIMITS.reportsToRequireQr && !seatVerified) {
+      throw new AppError("Please scan the QR code on your seat to order.", 403);
+    }
+
+    // 2. one phone, one seat per show: no ordering for a different seat while an order is open
+    const mine = tx
+      .select({ seat: orders.seat })
+      .from(orders)
+      .where(and(eq(orders.customerPhone, req.customerPhone), eq(orders.showId, show.id), notInArray(orders.status, FINAL)))
+      .all();
+    const otherSeat = mine.find((o) => o.seat !== req.seat);
+    if (otherSeat) {
+      throw new AppError(`You already have an order in progress for seat ${otherSeat.seat}. You can order for another seat once it's delivered.`, 409);
+    }
+    const open = mine.length;
     if (open >= LIMITS.maxOpenOrdersPerPhonePerShow) {
       throw new AppError(`You already have ${open} orders in progress for this show.`, 429);
+    }
+    if (!seatVerified && open >= LIMITS.maxOpenUnverifiedPerPhonePerShow) {
+      throw new AppError("You already have an order in progress. Scan the QR code on your seat to place more than one at a time.", 429);
+    }
+
+    // 3. a seat can't be flooded with orders from many phones
+    const seatOpen = tx
+      .select({ c: sql<number>`count(*)` })
+      .from(orders)
+      .where(and(eq(orders.showId, show.id), eq(orders.seat, req.seat), notInArray(orders.status, FINAL)))
+      .get()!.c;
+    if (seatOpen >= LIMITS.maxOpenOrdersPerSeat) {
+      throw new AppError(`Seat ${req.seat} already has ${seatOpen} orders on the way. Please wait for them to arrive.`, 429);
     }
 
     // Prices ALWAYS come from the database, never from the client
@@ -166,6 +201,12 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
     }
 
     const total = items.reduce((s, i) => s + i.pricePaise * qty.get(i.id)!, 0);
+    if (!seatVerified && total > LIMITS.maxUnverifiedOrderPaise) {
+      throw new AppError(
+        `Orders for a seat picked by hand are limited to ₹${LIMITS.maxUnverifiedOrderPaise / 100}. Scan the QR code on your seat to order more.`,
+        422,
+      );
+    }
     const nextNumber =
       (tx
         .select({ n: sql<number | null>`max(${orders.number})` })
@@ -181,6 +222,7 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
         screenId: screen.id,
         showId: show.id,
         seat: req.seat,
+        seatVerified,
         customerName: req.customerName || "Guest",
         customerPhone: req.customerPhone,
         deliveryPreference: preference,
@@ -219,7 +261,7 @@ export function placeOrder(db: DB, input: PlaceOrderInput, now = new Date()) {
     status: result.status,
     at: Date.now(),
   });
-  return { orderId: result.id, number: result.number, accessKey: result.accessKey };
+  return { orderId: result.id, number: result.number, accessKey: result.accessKey, seatVerified: result.seatVerified };
 }
 
 function loadOrderDetail(db: DB, orderId: string) {
@@ -369,6 +411,17 @@ export function confirmDelivery(
   return applyTransition(db, orderId, "DELIVERED", { paymentStatus: "PAID" }, { expectFrom: "OUT_FOR_DELIVERY", theaterId });
 }
 
+/**
+ * Delivery staff reached the seat and the person sitting there says they didn't order.
+ * The order is cancelled and counts as a strike against the ordering phone.
+ */
+export function reportFakeOrder(db: DB, theaterId: string, orderId: string, agentId: string) {
+  const cur = db.select().from(orders).where(eq(orders.id, orderId)).get();
+  if (!cur || cur.theaterId !== theaterId) throw new AppError("Order not found.", 404);
+  if (cur.status !== "OUT_FOR_DELIVERY" || cur.agentId !== agentId) throw new AppError("This order is not assigned to you.", 403);
+  return applyTransition(db, orderId, "CANCELLED", { cancelReason: FAKE_ORDER_REASON }, { expectFrom: "OUT_FOR_DELIVERY", theaterId });
+}
+
 /** Staff card — no OTP, no access key. */
 export function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderStatus[] = ACTIVE_STATUSES) {
   const rows = db
@@ -388,6 +441,7 @@ export function listOrdersForStaff(db: DB, theaterId: string, statuses: OrderSta
     number: o.number,
     status: o.status,
     seat: o.seat,
+    seatVerified: o.seatVerified,
     screenName: r.screenName,
     movieName: r.movieName,
     intervalAt: r.intervalAt?.toISOString() ?? null,

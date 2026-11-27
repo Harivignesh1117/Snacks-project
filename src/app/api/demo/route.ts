@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import { screens, theaters } from "@/db/schema";
+import { seatLinkPath } from "@/lib/seatToken";
 
 /** Demo helper: lists screens so the landing page can offer "try a seat" links. Disabled in production unless DEMO_MODE=1. */
 export async function GET() {
@@ -15,5 +16,7 @@ export async function GET() {
     .innerJoin(theaters, eq(theaters.id, screens.theaterId))
     .orderBy(asc(screens.name))
     .all();
-  return Response.json(rows, { headers: { "Cache-Control": "no-store" } });
+  // a signed link per screen, to try the "scanned the seat QR" path without printing stickers
+  const withScan = rows.map((r) => ({ ...r, scan: { seat: "H12", path: seatLinkPath(r.id, "H12") } }));
+  return Response.json(withScan, { headers: { "Cache-Control": "no-store" } });
 }

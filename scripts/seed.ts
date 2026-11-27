@@ -8,6 +8,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { createDb } from "../src/db";
 import { menuItems, screens, shows, staff, theaters } from "../src/db/schema";
+import { seatLinkPath } from "../src/lib/seatToken";
 
 const file = process.env.DB_FILE ?? path.join(process.cwd(), "data", "seat-snacks.db");
 for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
@@ -72,8 +73,8 @@ db.insert(staff)
 
 console.log("✅ Seeded", file);
 console.log("\nCustomer test links (open on your phone, same Wi-Fi):");
-console.log(`  http://localhost:3000/order?s=${s1.id}&seat=H12`);
-console.log(`  http://localhost:3000/order?s=${s3.id}&seat=B4`);
+console.log(`  http://localhost:3000${seatLinkPath(s1.id, "H12")}`);
+console.log(`  http://localhost:3000${seatLinkPath(s3.id, "B4")}`);
 console.log("\nStaff logins (username / PIN):");
 console.log("  kitchen / 1111   →  /kitchen");
 console.log("  arun    / 2222   →  /delivery");

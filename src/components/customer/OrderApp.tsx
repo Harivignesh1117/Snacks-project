@@ -1,53 +1,70 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { getMenuContext } from "@/lib/orders";
-import { api, getSavedOrders, saveOrder, type SavedOrder } from "@/lib/client";
+import { api, getSavedOrders, loadSeatTokens, rememberSeatToken, saveOrder, type SavedOrder } from "@/lib/client";
 import { CATEGORY_EMOJI, money, timeLabel } from "@/lib/format";
+import SeatPicker from "./SeatPicker";
+import { SeatChip, ScreenBanner } from "@/components/ui/Hall";
 
 type Menu = ReturnType<typeof getMenuContext>;
 type Item = Menu["items"][number];
+type Flyer = { id: number; x: number; y: number; dx: number; dy: number; emoji: string };
 const MAX_QTY = 10;
+const normSeat = (s: string) => s.replace(/\s+/g, "").toUpperCase();
 
 export default function OrderApp() {
   const params = useSearchParams();
   const router = useRouter();
   const screenId = params.get("s") ?? "";
-  const seatParam = params.get("seat") ?? "";
+  const seatParam = normSeat(params.get("seat") ?? "");
+  const tokenParam = params.get("t") ?? "";
 
   const [menu, setMenu] = useState<Menu | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const error = !screenId || !seatParam ? "Please scan the QR code printed on your seat to start ordering." : fetchError;
+  const error = !screenId ? "Please scan the QR code printed on your seat to start ordering." : fetchError;
+  const [seat, setSeat] = useState<string | null>(seatParam || null);
+  const [picking, setPicking] = useState(!seatParam);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [recent, setRecent] = useState<SavedOrder | null>(null);
+  const [flyers, setFlyers] = useState<Flyer[]>([]);
+  /** signed QR tokens this phone has scanned, keyed `screen:seat` */
+  const [seatTokens, setSeatTokens] = useState<Record<string, string>>({});
+  const cartRef = useRef<HTMLButtonElement>(null);
+  const flyerSeq = useRef(0);
+  const cartKey = `seatSnacks.cart.${screenId}`;
 
+  // The menu doesn't depend on the seat, so load it once per screen.
+  const initialSeat = useRef(seatParam);
+  const initialToken = useRef(tokenParam);
   useEffect(() => {
-    if (!screenId || !seatParam) return;
-    api<Menu>(`/api/menu?s=${encodeURIComponent(screenId)}&seat=${encodeURIComponent(seatParam)}`)
+    if (!screenId) return;
+    api<Menu>(`/api/menu?s=${encodeURIComponent(screenId)}&seat=${encodeURIComponent(initialSeat.current)}`)
       .then((m) => {
         setMenu(m);
-        // restore an unfinished cart for this seat + show the last order on this phone
         try {
-          const saved = sessionStorage.getItem(`seatSnacks.cart.${screenId}.${seatParam}`);
+          const saved = sessionStorage.getItem(`seatSnacks.cart.${screenId}`);
           if (saved) setCart(JSON.parse(saved));
         } catch {}
         setRecent(getSavedOrders().find((o) => o.screenId === screenId) ?? null);
+        if (initialSeat.current && initialToken.current) rememberSeatToken(screenId, initialSeat.current, initialToken.current);
+        setSeatTokens(loadSeatTokens());
       })
       .catch((e: Error) => setFetchError(e.message));
-  }, [screenId, seatParam]);
+  }, [screenId]);
 
   useEffect(() => {
     if (!menu) return;
     try {
-      sessionStorage.setItem(`seatSnacks.cart.${screenId}.${seatParam}`, JSON.stringify(cart));
+      sessionStorage.setItem(cartKey, JSON.stringify(cart));
     } catch {}
-  }, [cart, menu, screenId, seatParam]);
+  }, [cart, menu, cartKey]);
 
   const categories = useMemo(() => {
     const set = new Set((menu?.items ?? []).map((i) => i.category));
@@ -73,20 +90,51 @@ export default function OrderApp() {
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const total = lines.reduce((s, l) => s + l.qty * l.item.pricePaise, 0);
 
-  const add = (id: string) => setCart((c) => ({ ...c, [id]: Math.min((c[id] ?? 0) + 1, MAX_QTY) }));
-  const remove = (id: string) =>
-    setCart((c) => {
-      const n = { ...c };
-      if ((n[id] ?? 0) <= 1) delete n[id];
-      else n[id] -= 1;
-      return n;
-    });
+  const add = useCallback((id: string) => setCart((c) => ({ ...c, [id]: Math.min((c[id] ?? 0) + 1, MAX_QTY) })), []);
+  const remove = useCallback(
+    (id: string) =>
+      setCart((c) => {
+        const n = { ...c };
+        if ((n[id] ?? 0) <= 1) delete n[id];
+        else n[id] -= 1;
+        return n;
+      }),
+    [],
+  );
+
+  /** Add + throw the item's emoji into the cart bar. */
+  const addWithFlight = (item: Item, e: React.MouseEvent) => {
+    add(item.id);
+    const target = cartRef.current?.getBoundingClientRect();
+    const tx = target ? target.left + 40 : window.innerWidth / 2;
+    const ty = target ? target.top + target.height / 2 : window.innerHeight - 40;
+    const f: Flyer = {
+      id: ++flyerSeq.current,
+      x: e.clientX,
+      y: e.clientY,
+      dx: tx - e.clientX,
+      dy: ty - e.clientY,
+      emoji: CATEGORY_EMOJI[item.category] ?? "🍽️",
+    };
+    setFlyers((l) => [...l, f]);
+    setTimeout(() => setFlyers((l) => l.filter((x) => x.id !== f.id)), 800);
+  };
+
+  const tokenFor = (s: string | null) => (s ? seatTokens[`${screenId}:${s}`] : undefined);
+  const seatToken = tokenFor(seat);
+
+  const pickSeat = (s: string) => {
+    setSeat(s);
+    setPicking(false);
+    const t = tokenFor(s);
+    router.replace(`/order?s=${encodeURIComponent(screenId)}&seat=${encodeURIComponent(s)}${t ? `&t=${t}` : ""}`, { scroll: false });
+  };
 
   if (error) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="text-6xl">🎬</div>
-        <h1 className="text-xl font-bold">Oops!</h1>
+        <div className="float-y text-7xl">🎬</div>
+        <h1 className="text-2xl font-black">Oops!</h1>
         <p className="text-ink-400">{error}</p>
         <Link href="/" className="mt-2 rounded-xl border border-ink-700 px-5 py-2.5 font-semibold">
           Go home
@@ -97,70 +145,81 @@ export default function OrderApp() {
 
   if (!menu) return <MenuSkeleton />;
 
+  if (picking || !seat) {
+    return (
+      <SeatPicker
+        theaterName={menu.theater.name}
+        screenName={menu.screen.name}
+        movieName={menu.show?.movieName ?? null}
+        totalSeats={menu.screen.totalSeats}
+        initialSeat={seat}
+        onConfirm={pickSeat}
+        onCancel={seat ? () => setPicking(false) : undefined}
+      />
+    );
+  }
+
   return (
-    <main className="mx-auto min-h-dvh max-w-md pb-28">
-      {/* Hero */}
-      <header className="bg-gradient-to-b from-[#2b1a0e] to-ink-950 px-4 pb-4 pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-xs text-ink-400">
-              {menu.theater.name} · {menu.screen.name}
-            </p>
-            <h1 className="mt-0.5 truncate text-xl font-extrabold">{menu.show?.movieName ?? "No show right now"}</h1>
-            {menu.show?.intervalAt && (
-              <p className="mt-1 text-xs text-ink-400">Interval around {timeLabel(menu.show.intervalAt)}</p>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col items-center rounded-xl bg-brand-500 px-3 py-1.5 text-white shadow-lg shadow-brand-500/20">
-            <span className="text-[10px] tracking-[0.2em] opacity-90">SEAT</span>
-            <span className="text-2xl font-black leading-none">{menu.seat}</span>
-          </div>
-        </div>
-        <p className="mt-3 text-sm text-zinc-300">Order from your seat — we&apos;ll bring it to you 🍿</p>
+    <main className="fade-in mx-auto min-h-dvh max-w-md pb-32">
+      {/* the cinema screen, with your seat beside it */}
+      <header className="px-4 pt-[max(5.6rem,calc(env(safe-area-inset-top)+4.6rem))]">
+        <ScreenBanner
+          eyebrow={`${menu.theater.name} · ${menu.screen.name}`}
+          title={menu.show?.movieName ?? "No show right now"}
+          subtitle={menu.show?.intervalAt ? `Now showing · interval around ${timeLabel(menu.show.intervalAt)}` : menu.show ? "Now showing" : undefined}
+          aside={
+            <button onClick={() => setPicking(true)} className="seat-badge flex flex-col items-center gap-1" aria-label="Change seat">
+              <SeatChip seat={seat} label={seatToken ? "Seat ✓" : "Seat"} />
+              <span className="text-[10px] font-semibold text-zinc-500 underline decoration-dotted">change</span>
+            </button>
+          }
+        />
       </header>
 
       {recent && (
         <Link
           href={`/track/${recent.id}?k=${recent.k}`}
-          className="mx-4 mb-2 flex items-center justify-between rounded-xl border border-brand-500/40 bg-brand-500/10 px-4 py-3 text-sm"
+          className="panel fade-up mx-4 mb-3 flex items-center justify-between rounded-2xl px-4 py-3 text-sm"
         >
-          <span>
-            Track order <b>#{recent.number}</b>
+          <span className="flex items-center gap-2.5">
+            <span className="led-dot" /> Track order <b>#{recent.number}</b>
           </span>
           <span className="font-semibold text-brand-400">View ›</span>
         </Link>
       )}
 
       {!menu.orderingOpen && (
-        <div className="mx-4 mb-2 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200">{menu.closedMessage}</div>
+        <div className="panel mx-4 mb-2 rounded-xl px-4 py-3 text-sm"><b className="exit-text mr-1.5 text-xs tracking-widest">CLOSED</b><span className="text-zinc-300">{menu.closedMessage}</span></div>
       )}
 
       {/* Search + filters (sticky) */}
-      <div className="sticky top-0 z-10 space-y-2 bg-ink-950/95 px-4 pb-2 pt-2 backdrop-blur">
+      <div className="sticky top-0 z-10 space-y-2 border-b border-white/[0.06] bg-ink-950/90 px-4 pb-2 pt-2 backdrop-blur-xl">
         <div className="flex gap-2">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search popcorn, coffee…"
-            className="h-10 min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-800 px-3 text-sm outline-none placeholder:text-ink-400 focus:border-brand-500"
+            placeholder="🔍  Search popcorn, coffee…"
+            className="dark-input min-w-0 flex-1 text-sm placeholder:text-ink-400"
           />
           <button
             onClick={() => setVegOnly((v) => !v)}
-            className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold ${
-              vegOnly ? "border-green-600 bg-green-600/15 text-green-400" : "border-ink-700 text-zinc-300"
+            className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition ${
+              vegOnly ? "border-green-600 bg-green-600/15 text-green-400 shadow-[0_0_16px_rgb(22_163_74/0.3)]" : "border-ink-700 text-zinc-300"
             }`}
             aria-pressed={vegOnly}
           >
             <VegDot veg /> Veg
           </button>
         </div>
-        <nav className="no-scrollbar flex gap-2 overflow-x-auto">
+        <nav className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {categories.map((c) => (
             <button
               key={c}
               onClick={() => setCategory(c)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm ${
-                c === category ? "border-brand-500 bg-brand-500 font-semibold text-white" : "border-ink-700 bg-ink-800 text-zinc-200"
+              className={`shrink-0 rounded-full border px-4 py-1.5 text-sm transition-all duration-300 ${
+                c === category
+                  ? "border-white bg-white font-bold text-black shadow-lg shadow-white/10"
+                  : "border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white"
               }`}
             >
               {c === "All" ? "All" : `${CATEGORY_EMOJI[c] ?? "🍽️"} ${c}`}
@@ -170,15 +229,16 @@ export default function OrderApp() {
       </div>
 
       {/* Items */}
-      <section className="px-4">
+      <section key={`${category}-${vegOnly}`} className="space-y-3 px-4 pt-2">
         {visible.length === 0 && <p className="py-10 text-center text-sm text-ink-400">Nothing matches that.</p>}
-        {visible.map((item) => (
+        {visible.map((item, i) => (
           <MenuRow
             key={item.id}
+            index={i}
             item={item}
             qty={cart[item.id] ?? 0}
             disabled={!menu.orderingOpen}
-            onAdd={() => add(item.id)}
+            onAdd={(e) => addWithFlight(item, e)}
             onRemove={() => remove(item.id)}
           />
         ))}
@@ -187,22 +247,40 @@ export default function OrderApp() {
       {/* Cart bar */}
       {count > 0 && !sheetOpen && (
         <button
+          ref={cartRef}
           onClick={() => setSheetOpen(true)}
-          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(28rem-1.5rem)] items-center justify-between rounded-2xl bg-green-600 px-4 py-3 text-left text-white shadow-2xl shadow-black/50"
+          className="cart-bar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(28rem-1.5rem)] items-center justify-between overflow-hidden rounded-2xl bg-brand-500 px-4 py-3.5 text-left text-white shadow-2xl shadow-brand-500/30"
         >
-          <span>
-            <span className="block text-xs opacity-90">
-              {count} item{count > 1 ? "s" : ""} · Seat {menu.seat}
+          <span className="flex items-center gap-3">
+            <span key={count} className="bump flex h-10 w-10 items-center justify-center rounded-xl bg-black/25 text-lg font-black">
+              {count}
             </span>
-            <span className="text-lg font-extrabold">{money(total)}</span>
+            <span>
+              <span className="block text-xs opacity-90">
+                item{count > 1 ? "s" : ""} · Seat {seat}
+              </span>
+              <span className="text-lg font-extrabold">{money(total)}</span>
+            </span>
           </span>
           <span className="font-bold">View cart ›</span>
         </button>
       )}
 
+      {flyers.map((f) => (
+        <span
+          key={f.id}
+          className="flyer"
+          style={{ left: f.x, top: f.y, ["--dx" as string]: `${f.dx}px`, ["--dy" as string]: `${f.dy}px` }}
+        >
+          {f.emoji}
+        </span>
+      ))}
+
       {sheetOpen && (
         <CheckoutSheet
           menu={menu}
+          seat={seat}
+          seatToken={seatToken}
           lines={lines}
           total={total}
           onAdd={add}
@@ -212,7 +290,7 @@ export default function OrderApp() {
             saveOrder({ id: res.orderId, k: res.accessKey, number: res.number, seat: phoneSeat, screenId, at: Date.now() });
             setCart({});
             try {
-              sessionStorage.removeItem(`seatSnacks.cart.${screenId}.${seatParam}`);
+              sessionStorage.removeItem(cartKey);
             } catch {}
             router.push(`/track/${res.orderId}?k=${res.accessKey}`);
           }}
@@ -222,34 +300,57 @@ export default function OrderApp() {
   );
 }
 
-function MenuRow({ item, qty, disabled, onAdd, onRemove }: { item: Item; qty: number; disabled: boolean; onAdd: () => void; onRemove: () => void }) {
+function MenuRow({
+  item,
+  index,
+  qty,
+  disabled,
+  onAdd,
+  onRemove,
+}: {
+  item: Item;
+  index: number;
+  qty: number;
+  disabled: boolean;
+  onAdd: (e: React.MouseEvent) => void;
+  onRemove: () => void;
+}) {
   return (
-    <article className="flex gap-4 border-b border-dashed border-ink-700 py-4">
-      <div className="min-w-0 flex-1">
+    <article
+      className={`menu-card panel flex gap-4 rounded-2xl p-3 transition-colors ${qty > 0 ? "!border-gold-400/45" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 10) * 55}ms` }}
+    >
+      <div className="min-w-0 flex-1 py-1">
         <VegDot veg={item.isVeg} />
-        <h3 className="mt-1 font-bold leading-snug">{item.name}</h3>
-        <p className="mt-0.5 font-medium">{money(item.pricePaise)}</p>
+        <h3 className="mt-1 text-[15px] font-bold leading-snug">{item.name}</h3>
+        <p className="mt-0.5 font-extrabold text-white">{money(item.pricePaise)}</p>
         {item.description && <p className="mt-1.5 line-clamp-2 text-xs text-ink-400">{item.description}</p>}
         {item.prepMins ? <p className="mt-1.5 text-xs text-ink-400">⏱ ~{item.prepMins} min</p> : null}
       </div>
       <div className="relative w-28 shrink-0 pb-4">
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt={item.name} className="h-24 w-28 rounded-xl object-cover" loading="lazy" />
-        ) : (
-          <div className="flex h-24 w-28 items-center justify-center rounded-xl bg-ink-800 text-5xl">{CATEGORY_EMOJI[item.category] ?? "🍽️"}</div>
-        )}
+        <div className="h-24 w-28 overflow-hidden rounded-xl">
+          {item.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.imageUrl} alt={item.name} className="img-zoom h-full w-full object-cover" loading="lazy" />
+          ) : (
+            <div className="img-zoom leather flex h-full w-full items-center justify-center text-5xl">
+              {CATEGORY_EMOJI[item.category] ?? "🍽️"}
+            </div>
+          )}
+        </div>
         <div className="absolute inset-x-2 bottom-0">
           {qty === 0 ? (
             <button
               disabled={disabled}
               onClick={onAdd}
-              className="h-9 w-full rounded-lg border border-zinc-200 bg-white text-sm font-extrabold text-green-700 shadow-lg shadow-black/40 disabled:text-zinc-400"
+              className="h-9 w-full rounded-xl bg-white text-sm font-extrabold text-black shadow-lg shadow-black/50 transition hover:bg-zinc-200 active:scale-90 disabled:text-zinc-400"
             >
-              ADD
+              {disabled ? "CLOSED" : "ADD +"}
             </button>
           ) : (
-            <Stepper qty={qty} onAdd={onAdd} onRemove={onRemove} max={qty >= MAX_QTY} />
+            <div key={qty} className="pop">
+              <Stepper qty={qty} onAdd={onAdd} onRemove={onRemove} max={qty >= MAX_QTY} />
+            </div>
           )}
         </div>
       </div>
@@ -257,10 +358,22 @@ function MenuRow({ item, qty, disabled, onAdd, onRemove }: { item: Item; qty: nu
   );
 }
 
-function Stepper({ qty, onAdd, onRemove, max, small }: { qty: number; onAdd: () => void; onRemove: () => void; max?: boolean; small?: boolean }) {
+function Stepper({
+  qty,
+  onAdd,
+  onRemove,
+  max,
+  small,
+}: {
+  qty: number;
+  onAdd: (e: React.MouseEvent) => void;
+  onRemove: () => void;
+  max?: boolean;
+  small?: boolean;
+}) {
   return (
     <div
-      className={`flex items-center justify-between rounded-lg border border-zinc-200 bg-white font-extrabold text-green-700 shadow-lg shadow-black/40 ${
+      className={`flex items-center justify-between rounded-xl bg-brand-500 font-extrabold text-white shadow-lg shadow-black/50 ${
         small ? "h-8 w-24" : "h-9 w-full"
       }`}
     >
@@ -268,7 +381,7 @@ function Stepper({ qty, onAdd, onRemove, max, small }: { qty: number; onAdd: () 
         −
       </button>
       <span>{qty}</span>
-      <button onClick={onAdd} disabled={max} className="h-full w-8 text-lg disabled:text-zinc-300" aria-label="Add one">
+      <button onClick={onAdd} disabled={max} className="h-full w-8 text-lg disabled:text-white/40" aria-label="Add one">
         +
       </button>
     </div>
@@ -286,10 +399,12 @@ function VegDot({ veg }: { veg: boolean }) {
   );
 }
 
-type PlaceResult = { orderId: string; number: number; accessKey: string };
+type PlaceResult = { orderId: string; number: number; accessKey: string; seatVerified: boolean };
 
 function CheckoutSheet({
   menu,
+  seat,
+  seatToken,
   lines,
   total,
   onAdd,
@@ -298,6 +413,8 @@ function CheckoutSheet({
   onPlaced,
 }: {
   menu: Menu;
+  seat: string;
+  seatToken?: string;
   lines: { item: Item; qty: number }[];
   total: number;
   onAdd: (id: string) => void;
@@ -328,7 +445,8 @@ function CheckoutSheet({
         method: "POST",
         json: {
           screenId: menu.screen.id,
-          seat: menu.seat,
+          seat,
+          seatToken,
           customerName: name,
           customerPhone: phone,
           deliveryPreference: pref,
@@ -340,7 +458,7 @@ function CheckoutSheet({
       try {
         localStorage.setItem("seatSnacks.customer", JSON.stringify({ name, phone }));
       } catch {}
-      onPlaced(res, menu.seat);
+      onPlaced(res, seat);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -348,22 +466,23 @@ function CheckoutSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-end bg-black/60" onClick={onClose}>
+    <div className="fade-in fixed inset-0 z-30 flex flex-col justify-end bg-black/70 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="sheet-up mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-ink-900 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+        className="sheet-up mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] border-t border-white/10 bg-ink-900 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink-700" />
+        <div className="led-line mx-auto mb-4 w-24 opacity-70" />
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold">Your order</h2>
-          <span className="rounded-full border border-ink-700 px-3 py-1 text-xs">
-            Seat {menu.seat} · {menu.screen.name}
-          </span>
+          <div>
+            <h2 className="text-xl font-black">Your order</h2>
+            <p className="text-xs text-ink-400">{menu.screen.name}</p>
+          </div>
+          <SeatChip seat={seat} size="sm" />
         </div>
 
         <ul className="mt-3 divide-y divide-ink-700/60">
-          {lines.map(({ item, qty }) => (
-            <li key={item.id} className="flex items-center gap-3 py-2.5">
+          {lines.map(({ item, qty }, i) => (
+            <li key={item.id} className="fade-up flex items-center gap-3 py-2.5" style={{ animationDelay: `${i * 50}ms` }}>
               <VegDot veg={item.isVeg} />
               <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
               <Stepper small qty={qty} onAdd={() => onAdd(item.id)} onRemove={() => onRemove(item.id)} max={qty >= MAX_QTY} />
@@ -372,7 +491,7 @@ function CheckoutSheet({
           ))}
         </ul>
 
-        <div className="mt-4 space-y-3 rounded-2xl bg-ink-800 p-4">
+        <div className="panel mt-4 space-y-3 rounded-2xl p-4">
           <Field label="Mobile number *">
             <input
               inputMode="tel"
@@ -414,16 +533,22 @@ function CheckoutSheet({
           </Field>
         </div>
 
-        {err && <p className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{err}</p>}
+        {err && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{err}</p>}
 
         <button
           disabled={busy || !menu.orderingOpen}
           onClick={submit}
-          className="mt-4 flex h-14 w-full items-center justify-between rounded-2xl bg-brand-500 px-5 text-lg font-extrabold text-white active:bg-brand-600 disabled:opacity-60"
+          className="relative mt-4 flex h-14 w-full items-center justify-between overflow-hidden rounded-2xl bg-brand-500 px-5 text-lg font-extrabold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-600 active:scale-[0.98] disabled:opacity-60"
         >
           <span>{busy ? "Placing order…" : "Place order"}</span>
           <span>{money(total)}</span>
         </button>
+        {!seatToken && (
+          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2.5 text-xs leading-relaxed text-amber-100">
+            You picked seat <b>{seat}</b> by hand, so you can have <b>one order at a time, up to ₹1,500</b>. Scan the QR code on your seat to
+            remove these limits. Orders sent to someone else&apos;s seat are reported by our staff and block the number.
+          </p>
+        )}
         <p className="mt-2 text-center text-xs text-ink-400">You&apos;ll get a 4-digit OTP. Show it to our staff when they reach your seat.</p>
       </div>
     </div>
@@ -455,8 +580,8 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
           type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`h-11 flex-1 rounded-xl border text-sm font-semibold ${
-            o.value === value ? "border-brand-500 bg-brand-500/15 text-brand-400" : "border-ink-700 text-zinc-300"
+          className={`h-11 flex-1 rounded-xl border text-sm font-semibold transition-all ${
+            o.value === value ? "border-white bg-white text-black" : "border-white/10 text-zinc-300 hover:text-white"
           }`}
         >
           {o.label}
@@ -468,22 +593,10 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 
 export function MenuSkeleton() {
   return (
-    <main className="mx-auto max-w-md animate-pulse p-4">
-      <div className="h-20 rounded-2xl bg-ink-800" />
-      <div className="mt-4 flex gap-2">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-8 w-20 rounded-full bg-ink-800" />
-        ))}
-      </div>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="mt-4 flex gap-4">
-          <div className="flex-1 space-y-2">
-            <div className="h-4 w-2/3 rounded bg-ink-800" />
-            <div className="h-4 w-1/4 rounded bg-ink-800" />
-          </div>
-          <div className="h-24 w-28 rounded-xl bg-ink-800" />
-        </div>
-      ))}
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
+      <div className="screen-panel h-24 w-64 animate-pulse" />
+      <div className="led-line w-48" />
+      <p className="text-xs uppercase tracking-[0.4em] text-white/45">House lights coming up…</p>
     </main>
   );
 }

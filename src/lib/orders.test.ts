@@ -13,10 +13,13 @@ import {
   kitchenUpdateStatus,
   listOrdersForStaff,
   pickUp,
+  FAKE_ORDER_REASON,
   placeOrder,
+  reportFakeOrder,
   returnToCounter,
   todaySummary,
 } from "./orders";
+import { seatLinkPath, seatToken, verifySeatToken } from "./seatToken";
 
 let db: DB;
 let theaterId: string, screenId: string, popcorn: string, pepsi: string, nachos: string, agentA: string, agentB: string;
@@ -41,6 +44,8 @@ const order = (over: Record<string, unknown> = {}) =>
     customerName: "Deeraj",
     customerPhone: "+91 98765 43210",
     paymentMode: "UPI_AT_SEAT",
+    // the normal path: the phone scanned the signed QR sticker on seat H12
+    seatToken: seatToken(screenId, "H12"),
     lines: [
       { menuItemId: popcorn, quantity: 2 },
       { menuItemId: pepsi, quantity: 1 },
@@ -207,5 +212,63 @@ describe("kitchen → seat flow", () => {
     const res = order();
     kitchenUpdateStatus(db, theaterId, res.orderId, "CANCELLED", "Popcorn machine down");
     expect(getOrderForCustomer(db, res.orderId, res.accessKey).cancelReason).toBe("Popcorn machine down");
+  });
+});
+
+describe("seat fraud protection", () => {
+  const handPicked = (over: Record<string, unknown> = {}) => order({ seatToken: undefined, lines: [{ menuItemId: pepsi, quantity: 1 }], ...over });
+
+  it("signs seat links so a changed seat or screen fails verification", () => {
+    const t = seatToken(screenId, "H12");
+    expect(verifySeatToken(screenId, "H12", t)).toBe(true);
+    expect(verifySeatToken(screenId, "h12", t)).toBe(true);
+    expect(verifySeatToken(screenId, "H13", t)).toBe(false);
+    expect(verifySeatToken("other-screen", "H12", t)).toBe(false);
+    expect(verifySeatToken(screenId, "H12", undefined)).toBe(false);
+    expect(seatLinkPath(screenId, "H12")).toContain(`t=${t}`);
+  });
+
+  it("marks scanned seats verified and hand-picked or tampered seats unverified", () => {
+    expect(order().seatVerified).toBe(true);
+    expect(handPicked({ customerPhone: "9000000001" }).seatVerified).toBe(false);
+    // a valid token for H12 used to order for H13
+    expect(order({ seat: "H13", customerPhone: "9000000002" }).seatVerified).toBe(false);
+    const staffView = listOrdersForStaff(db, theaterId);
+    expect(staffView.map((o) => o.seatVerified)).toEqual([true, false, false]);
+  });
+
+  it("allows only one open order, up to ₹1,500, for a hand-picked seat", () => {
+    handPicked();
+    expectError(() => handPicked(), 429, /Scan the QR/);
+    expectError(() => handPicked({ customerPhone: "9000000003", lines: [{ menuItemId: popcorn, quantity: 7 }] }), 422, /limited/);
+    // the same phone can still order more after scanning the seat QR
+    expect(order().seatVerified).toBe(true);
+  });
+
+  it("stops one phone ordering for two different seats in the same show", () => {
+    order();
+    expectError(() => order({ seat: "J4", seatToken: seatToken(screenId, "J4") }), 409, /seat H12/);
+  });
+
+  it("caps open orders on one seat across different phones", () => {
+    order({ customerPhone: "9000000011" });
+    order({ customerPhone: "9000000012" });
+    order({ customerPhone: "9000000013" });
+    expectError(() => order({ customerPhone: "9000000014" }), 429, /already has 3 orders/);
+  });
+
+  it("lets delivery staff report a fake order: first strike needs the QR, second blocks the phone", () => {
+    const report = () => {
+      const res = order();
+      toReady(res.orderId);
+      pickUp(db, theaterId, res.orderId, agentA);
+      expectError(() => reportFakeOrder(db, theaterId, res.orderId, agentB), 403);
+      reportFakeOrder(db, theaterId, res.orderId, agentA);
+      expect(getOrderForCustomer(db, res.orderId, res.accessKey).cancelReason).toBe(FAKE_ORDER_REASON);
+    };
+    report();
+    expectError(() => handPicked(), 403, /scan the QR/);
+    report(); // still allowed with the scanned seat QR, and gets reported again
+    expectError(() => order(), 403, /paused/);
   });
 });

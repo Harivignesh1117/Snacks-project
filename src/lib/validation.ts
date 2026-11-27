@@ -6,6 +6,17 @@ export const LIMITS = {
   maxOpenOrdersPerPhonePerShow: 3,
   orderOpensMinsBeforeStart: 30,
   orderClosesMinsBeforeEnd: 15,
+  // --- anti-fraud: ordering for a seat that isn't yours ---
+  /** seat typed/picked by hand (no signed QR): only one open order per phone… */
+  maxOpenUnverifiedPerPhonePerShow: 1,
+  /** …and capped in value (₹1,500) */
+  maxUnverifiedOrderPaise: 150_000,
+  /** open orders one seat can have at once, from all phones together */
+  maxOpenOrdersPerSeat: 3,
+  /** staff reports ("the person at this seat didn't order") in the look-back window */
+  reportsToRequireQr: 1,
+  reportsToBlock: 2,
+  reportWindowDays: 30,
 };
 
 /** Row letters (1-2) + seat number (1-3 digits), e.g. H12, AA7 */
@@ -32,6 +43,8 @@ export const placeOrderSchema = z.object({
   deliveryPreference: z.enum(["ASAP", "INTERVAL"]).default("ASAP"),
   paymentMode: z.enum(["UPI_AT_SEAT", "CASH_AT_SEAT"]),
   instructions: z.string().trim().max(255).optional(),
+  /** signature from the seat's QR sticker; absent when the seat was picked by hand */
+  seatToken: z.string().max(64).optional(),
   lines: z
     .array(
       z.object({

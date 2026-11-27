@@ -23,7 +23,7 @@ To test on your phone, open `http://<your-laptop-ip>:3000` with the phone on the
 | `arun` / `priya` | 2222 / 3333 | `/delivery`: delivery staff phone screen |
 | `admin` | 9999 | `/admin`: sales, menu on/off, seat QR codes (can also open kitchen and delivery) |
 
-Other commands: `npm test` (15 unit tests) · `npm run lint` · `npm run typecheck` · `npm run build && npm start`.
+Other commands: `npm run db:demo-shows` (re-open ordering in a demo without wiping data) · `npm test` (21 unit tests) · `npm run lint` · `npm run typecheck` · `npm run build && npm start`.
 
 ---
 
@@ -92,10 +92,30 @@ scripts/seed.ts                   demo data
 - **Two staff can't change the same order at once.** Status changes check the current status as part of the update, so if two agents tap "Pick up" together, only one succeeds.
 - **Limits against abuse:**
   - max 10 of one item and 25 items per order
-  - max 3 open orders per mobile number per show
+  - max 3 open orders per mobile number per show (1 for a hand-picked seat, see below)
   - ordering is open only from 30 min before the show until 15 min before it ends
   - 5 wrong PINs lock that login for 5 minutes
 - **Staff sessions:** an HttpOnly, SameSite=Lax JWT cookie that lasts 12 hours. In production, `AUTH_SECRET` is required.
+
+### Stopping orders to someone else's seat
+
+What can't happen, by design:
+- **Nobody gets someone else's food, and nobody pays for someone else's order.** Food is handed over only when the customer shows the 4-digit OTP from the phone that ordered, and payment is taken at the seat on handover.
+
+What the extra layers stop (fake or prank orders, and flooding a seat):
+
+| Layer | How it works |
+|---|---|
+| **Signed seat QR codes** | Each sticker's link carries `t`, an HMAC of screen + seat made with a server-only secret (`src/lib/seatToken.ts`). Changing the seat in the URL breaks it. Admins generate stickers through `/api/admin/seat-links`, so the secret never reaches the browser. |
+| **Hand-picked seats are limited** | A seat chosen in the 3D hall or seat map (not scanned) is allowed but marked unverified: **1 open order per phone, max ₹1,500**. The customer sees this in checkout. |
+| **One phone, one seat per show** | A phone with an open order for seat H12 can't order for another seat until it's delivered. |
+| **Per-seat cap** | One seat can have at most 3 open orders from all phones together. |
+| **Staff see the risk** | Kitchen and delivery cards show **✓ QR seat** or **⚠ Seat typed in**. |
+| **Report & strikes** | At the seat, delivery staff can tap **"The person at this seat didn't order this"**. That cancels the order and gives the phone a strike. 1 strike in 30 days: it must scan its seat QR to order. 2 strikes: blocked for 30 days. |
+
+The limits live in `LIMITS` in `src/lib/validation.ts`. Set `SEAT_LINK_SECRET` (or `AUTH_SECRET`) in production; reprint stickers if you change it.
+
+Not built yet (needs a provider): SMS verification of the phone number, and taking UPI payment before preparing hand-picked orders.
 
 ---
 

@@ -37,7 +37,7 @@ export default function AdminPanel() {
   return (
     <StaffShell me={me} wide>
       <main className="mx-auto max-w-5xl space-y-5 p-4">
-        {err && <p className="no-print rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+        {err && <p className="no-print rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</p>}
         {data && (
           <>
             <section className="no-print grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -47,37 +47,37 @@ export default function AdminPanel() {
               <Stat label="Revenue (delivered)" value={money(data.summary.revenuePaise)} />
             </section>
 
-            <section className="no-print rounded-2xl bg-white p-4">
+            <section className="no-print panel rounded-2xl p-4">
               <h2 className="mb-1 text-lg font-extrabold">Menu availability</h2>
-              <p className="mb-3 text-sm text-zinc-500">Switch an item off and it disappears from every customer&apos;s menu instantly.</p>
+              <p className="mb-3 text-sm text-ink-400">Switch an item off and it disappears from every customer&apos;s menu instantly.</p>
               <div className="grid gap-2 md:grid-cols-2">
                 {data.menu.map((m) => (
-                  <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-3">
+                  <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 transition hover:bg-white/[0.05]">
                     <span className="text-2xl">{CATEGORY_EMOJI[m.category]}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{m.name}</span>
-                      <span className="text-sm text-zinc-500">{money(m.pricePaise)}</span>
+                      <span className="text-sm text-ink-400">{money(m.pricePaise)}</span>
                     </span>
                     <input type="checkbox" checked={m.isAvailable} onChange={() => toggle(m)} className="peer sr-only" />
-                    <span className="relative h-7 w-12 rounded-full bg-zinc-300 transition peer-checked:bg-green-600 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+                    <span className="relative h-7 w-12 rounded-full bg-white/15 transition peer-checked:bg-green-600 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
                   </label>
                 ))}
               </div>
             </section>
 
-            <section className="no-print rounded-2xl bg-white p-4">
+            <section className="no-print panel rounded-2xl p-4">
               <h2 className="mb-3 text-lg font-extrabold">Shows (now &amp; upcoming)</h2>
-              <ul className="divide-y divide-zinc-100 text-sm">
+              <ul className="divide-y divide-white/[0.06] text-sm">
                 {data.shows.map((s) => {
                   const running = new Date(s.startsAt) <= new Date();
                   return (
                     <li key={s.id} className="flex items-center gap-3 py-2">
-                      <span className={`rounded px-2 py-0.5 text-xs font-bold ${running ? "bg-green-100 text-green-700" : "bg-zinc-100 text-zinc-600"}`}>
+                      <span className={`rounded px-2 py-0.5 text-xs font-bold ${running ? "bg-green-500/15 text-green-300" : "bg-white/10 text-zinc-300"}`}>
                         {running ? "NOW" : timeLabel(s.startsAt)}
                       </span>
                       <span className="flex-1 font-semibold">{s.movieName}</span>
-                      <span className="text-zinc-500">{s.screenName}</span>
-                      <span className="text-zinc-500">ends {timeLabel(s.endsAt)}</span>
+                      <span className="text-ink-400">{s.screenName}</span>
+                      <span className="text-ink-400">ends {timeLabel(s.endsAt)}</span>
                     </li>
                   );
                 })}
@@ -94,8 +94,8 @@ export default function AdminPanel() {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-2xl bg-white p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
+    <div className="panel rounded-2xl p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">{label}</p>
       <p className="mt-1 text-2xl font-extrabold">{value}</p>
     </div>
   );
@@ -113,13 +113,13 @@ function QrGenerator({ screens }: { screens: Overview["screens"] }) {
 
   async function generate() {
     const rows = LETTERS.slice(LETTERS.indexOf(fromRow), LETTERS.indexOf(toRow) + 1).split("");
+    const wanted = rows.flatMap((r) => Array.from({ length: seats }, (_, i) => `${r}${i + 1}`));
+    // links are signed on the server, so a seat in a printed QR can't be swapped for another
+    const links = await api<{ seat: string; path: string }[]>("/api/admin/seat-links", { method: "POST", json: { screenId, seats: wanted } });
     const list: { seat: string; url: string; img: string }[] = [];
-    for (const r of rows) {
-      for (let n = 1; n <= seats; n++) {
-        const seat = `${r}${n}`;
-        const url = `${base}/order?s=${screenId}&seat=${seat}`;
-        list.push({ seat, url, img: await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" }) });
-      }
+    for (const { seat, path } of links) {
+      const url = `${base}${path}`;
+      list.push({ seat, url, img: await QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: "M" }) });
     }
     setCodes(list);
   }
@@ -127,14 +127,14 @@ function QrGenerator({ screens }: { screens: Overview["screens"] }) {
   const screenName = screens.find((s) => s.id === screenId)?.name ?? "";
 
   return (
-    <section className="rounded-2xl bg-white p-4">
+    <section className="panel rounded-2xl p-4">
       <div className="no-print">
         <h2 className="mb-1 text-lg font-extrabold">Seat QR stickers</h2>
-        <p className="mb-3 text-sm text-zinc-500">Generate, print and stick one on each seat. Each code opens the menu with that seat pre-filled.</p>
+        <p className="mb-3 text-sm text-ink-400">Generate, print and stick one on each seat. Each code opens the menu with that seat pre-filled and carries a signature for that seat only, so a customer can&apos;t change the seat in the link to order for someone else.</p>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label>
             Screen
-            <select value={screenId} onChange={(e) => setScreenId(e.target.value)} className="mt-1 block h-10 rounded-lg border border-zinc-300 px-2">
+            <select value={screenId} onChange={(e) => setScreenId(e.target.value)} className="mt-1 block h-10 rounded-lg border border-white/15 bg-black/35 px-2">
               {screens.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -145,13 +145,13 @@ function QrGenerator({ screens }: { screens: Overview["screens"] }) {
           <label>
             Rows
             <span className="mt-1 flex items-center gap-1">
-              <select value={fromRow} onChange={(e) => setFromRow(e.target.value)} className="h-10 rounded-lg border border-zinc-300 px-2">
+              <select value={fromRow} onChange={(e) => setFromRow(e.target.value)} className="h-10 rounded-lg border border-white/15 bg-black/35 px-2">
                 {LETTERS.split("").map((l) => (
                   <option key={l}>{l}</option>
                 ))}
               </select>
               to
-              <select value={toRow} onChange={(e) => setToRow(e.target.value)} className="h-10 rounded-lg border border-zinc-300 px-2">
+              <select value={toRow} onChange={(e) => setToRow(e.target.value)} className="h-10 rounded-lg border border-white/15 bg-black/35 px-2">
                 {LETTERS.split("").map((l) => (
                   <option key={l}>{l}</option>
                 ))}
@@ -160,13 +160,13 @@ function QrGenerator({ screens }: { screens: Overview["screens"] }) {
           </label>
           <label>
             Seats per row
-            <input type="number" min={1} max={60} value={seats} onChange={(e) => setSeats(Math.max(1, Math.min(60, +e.target.value || 1)))} className="mt-1 block h-10 w-24 rounded-lg border border-zinc-300 px-2" />
+            <input type="number" min={1} max={60} value={seats} onChange={(e) => setSeats(Math.max(1, Math.min(60, +e.target.value || 1)))} className="mt-1 block h-10 w-24 rounded-lg border border-white/15 bg-black/35 px-2" />
           </label>
           <label className="min-w-64 flex-1">
             Site URL
-            <input value={base} onChange={(e) => setBase(e.target.value.replace(/\/$/, ""))} className="mt-1 block h-10 w-full rounded-lg border border-zinc-300 px-2" />
+            <input value={base} onChange={(e) => setBase(e.target.value.replace(/\/$/, ""))} className="mt-1 block h-10 w-full rounded-lg border border-white/15 bg-black/35 px-2" />
           </label>
-          <button onClick={generate} className="h-10 rounded-lg bg-zinc-900 px-4 font-bold text-white">
+          <button onClick={generate} className="h-10 rounded-lg bg-white px-4 font-bold text-black">
             Generate
           </button>
           {codes.length > 0 && (
@@ -180,7 +180,7 @@ function QrGenerator({ screens }: { screens: Overview["screens"] }) {
       {codes.length > 0 && (
         <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 print:grid-cols-4">
           {codes.map((c) => (
-            <div key={c.seat} className="break-inside-avoid rounded-xl border-2 border-dashed border-zinc-300 p-2 text-center">
+            <div key={c.seat} className="break-inside-avoid rounded-xl border-2 border-dashed border-zinc-300 bg-white p-2 text-center text-black">
               <p className="text-xl font-black">SEAT {c.seat}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={c.img} alt={`QR for seat ${c.seat}`} className="mx-auto w-full max-w-[160px]" />

@@ -6,16 +6,24 @@
   --color-brand-400: #ff9a4d;
   --color-brand-500: #fc8019;
   --color-brand-600: #e56c0a;
-  --color-ink-950: #0b0b10;
-  --color-ink-900: #13131a;
-  --color-ink-800: #1c1c26;
-  --color-ink-700: #2a2a37;
-  --color-ink-400: #8d8da1;
+  /* hall blacks: walls, ceiling, leather */
+  --color-ink-950: #08080a;
+  --color-ink-900: #111114;
+  --color-ink-800: #19191e;
+  --color-ink-700: #2a2a31;
+  --color-ink-400: #8f8f9b;
+  /* blue seat LEDs, gold "your seat", wood panelling */
+  --color-led-300: #9cc8ff;
+  --color-led-400: #6aa8ff;
+  --color-led-500: #3d8bff;
+  --color-gold-400: #f7b52c;
+  --color-wood-500: #8a5a33;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", sans-serif;
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
+  color-scheme: dark;
 }
 
 body {
@@ -23,7 +31,7 @@ body {
 }
 
 @utility input {
-  @apply h-11 w-full rounded-xl border border-ink-700 bg-ink-950 px-3 text-base outline-none focus:border-brand-500;
+  @apply h-11 w-full rounded-xl border border-white/10 bg-black/35 px-3 text-base outline-none transition focus:border-led-500;
 }
 
 /* bottom sheet slide-up */
@@ -52,4 +60,6 @@ body {
 @media print {
   .no-print { display: none !important; }
   body { background: white !important; color: black !important; }
+  .hall-backdrop { display: none !important; }
+  .panel { background: none !important; border: none !important; box-shadow: none !important; color: black !important; }
 }
