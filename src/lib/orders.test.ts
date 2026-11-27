@@ -14,6 +14,8 @@ import {
   listOrdersForStaff,
   pickUp,
   FAKE_ORDER_REASON,
+  clearReports,
+  listReportedPhones,
   placeOrder,
   reportFakeOrder,
   returnToCounter,
@@ -270,5 +272,23 @@ describe("seat fraud protection", () => {
     expectError(() => handPicked(), 403, /scan the QR/);
     report(); // still allowed with the scanned seat QR, and gets reported again
     expectError(() => order(), 403, /paused/);
+  });
+});
+
+describe("clearing staff reports", () => {
+  it("lists reported numbers and lets the manager clear them so the number can order again", () => {
+    for (let i = 0; i < 2; i++) {
+      const res = order();
+      toReady(res.orderId);
+      pickUp(db, theaterId, res.orderId, agentA);
+      reportFakeOrder(db, theaterId, res.orderId, agentA);
+    }
+    expect(listReportedPhones(db, theaterId)).toEqual([expect.objectContaining({ phone: "9876543210", reports: 2, status: "blocked", seats: ["H12"] })]);
+    expectError(() => order(), 403, /paused/);
+
+    expect(clearReports(db, theaterId, "+91 98765 43210").cleared).toBe(2);
+    expect(listReportedPhones(db, theaterId)).toEqual([]);
+    expect(order().seatVerified).toBe(true);
+    expectError(() => clearReports(db, theaterId, "9876543210"), 404);
   });
 });

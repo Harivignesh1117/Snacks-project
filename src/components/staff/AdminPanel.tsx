@@ -7,6 +7,8 @@ import { api, useStaff } from "@/lib/client";
 import { CATEGORY_EMOJI, money, timeLabel } from "@/lib/format";
 import StaffShell from "./StaffShell";
 import { Tabs } from "@/components/ui/Hall";
+import ShowsTab from "./ShowsTab";
+import ReportsTab from "./ReportsTab";
 
 type Overview = {
   summary: { orders: number; delivered: number; cancelled: number; active: number; revenuePaise: number };
@@ -19,7 +21,8 @@ export default function AdminPanel() {
   const me = useStaff("/admin");
   const [data, setData] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<"overview" | "menu" | "qr">("overview");
+  const [tab, setTab] = useState<"overview" | "shows" | "menu" | "reports" | "qr">("overview");
+  const [reportCount, setReportCount] = useState<number | undefined>(undefined);
 
   const load = useCallback(() => api<Overview>("/api/admin/overview").then(setData).catch((e: Error) => setErr(e.message)), []);
   useEffect(() => {
@@ -47,7 +50,9 @@ export default function AdminPanel() {
             className="mt-1"
             items={[
               { value: "overview", label: "Overview" },
+              { value: "shows", label: "Shows" },
               { value: "menu", label: "Menu", count: data ? data.menu.filter((m) => !m.isAvailable).length || undefined : undefined },
+              { value: "reports", label: "Reports", count: reportCount || undefined },
               { value: "qr", label: "QR stickers" },
             ]}
           />
@@ -102,6 +107,16 @@ export default function AdminPanel() {
             </section>
 
 
+          </div>
+        )}
+        {data && tab === "shows" && (
+          <div key="shows" className="fade-in no-print">
+            <ShowsTab screens={data.screens} onChanged={load} />
+          </div>
+        )}
+        {tab === "reports" && (
+          <div key="reports" className="fade-in no-print">
+            <ReportsTab onChanged={setReportCount} />
           </div>
         )}
         {data && tab === "qr" && (

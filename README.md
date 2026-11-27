@@ -21,9 +21,9 @@ To test on your phone, open `http://<your-laptop-ip>:3000` with the phone on the
 |---|---|---|
 | `kitchen` | 1111 | `/kitchen`: live order board |
 | `arun` / `priya` | 2222 / 3333 | `/delivery`: delivery staff phone screen |
-| `admin` | 9999 | `/admin`: sales, menu on/off, seat QR codes (can also open kitchen and delivery) |
+| `admin` | 9999 | `/admin`: sales, show schedule (opens/closes snack ordering), menu on/off, seat QR codes (can also open kitchen and delivery) |
 
-Other commands: `npm run db:demo-shows` (re-open ordering in a demo without wiping data) · `npm test` (21 unit tests) · `npm run lint` · `npm run typecheck` · `npm run build && npm start`.
+Other commands: `npm run db:demo-shows` (re-open ordering in a demo without wiping data) · `npm test` (27 unit tests) · `npm run lint` · `npm run typecheck` · `npm run build && npm start`.
 
 ---
 
@@ -111,7 +111,7 @@ What the extra layers stop (fake or prank orders, and flooding a seat):
 | **One phone, one seat per show** | A phone with an open order for seat H12 can't order for another seat until it's delivered. |
 | **Per-seat cap** | One seat can have at most 3 open orders from all phones together. |
 | **Staff see the risk** | Kitchen and delivery cards show **✓ QR seat** or **⚠ Seat typed in**. |
-| **Report & strikes** | At the seat, delivery staff can tap **"The person at this seat didn't order this"**. That cancels the order and gives the phone a strike. 1 strike in 30 days: it must scan its seat QR to order. 2 strikes: blocked for 30 days. |
+| **Report & strikes** | At the seat, delivery staff can tap **"The person at this seat didn't order this"**. That cancels the order and gives the phone a strike. 1 strike in 30 days: it must scan its seat QR to order. 2 strikes: blocked for 30 days. Managers can undo mistakes in **Admin → Reports**. |
 
 The limits live in `LIMITS` in `src/lib/validation.ts`. Set `SEAT_LINK_SECRET` (or `AUTH_SECRET`) in production; reprint stickers if you change it.
 

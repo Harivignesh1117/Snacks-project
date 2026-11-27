@@ -14,7 +14,7 @@ import {
   CATEGORIES,
 } from "@/db/schema";
 import { publishOrderEvent } from "./events";
-import { LIMITS, placeOrderSchema, seatSchema, type PlaceOrderInput } from "./validation";
+import { LIMITS, phoneSchema, placeOrderSchema, seatSchema, type PlaceOrderInput } from "./validation";
 import { verifySeatToken } from "./seatToken";
 
 export class AppError extends Error {
@@ -409,6 +409,46 @@ export function confirmDelivery(
   if (!safeEqual(otp.trim(), cur.otp)) throw new AppError("Wrong OTP. Ask the customer to check the code on their phone.", 422);
   if (cur.paymentStatus !== "PAID" && !paymentCollected) throw new AppError("Collect the payment before marking it delivered.", 422);
   return applyTransition(db, orderId, "DELIVERED", { paymentStatus: "PAID" }, { expectFrom: "OUT_FOR_DELIVERY", theaterId });
+}
+
+/** Reason a report is rewritten to when a manager clears it — no longer counts as a strike. */
+export const REPORT_CLEARED_REASON = "Reported at the seat, later cleared by the manager";
+
+/** Phone numbers with staff reports inside the look-back window, and what each one can still do. */
+export function listReportedPhones(db: DB, theaterId: string, now = new Date()) {
+  const since = new Date(now.getTime() - LIMITS.reportWindowDays * 86_400_000);
+  const rows = db
+    .select({
+      phone: orders.customerPhone,
+      reports: sql<number>`count(*)`,
+      lastAt: sql<number>`max(${orders.updatedAt})`,
+      seats: sql<string>`group_concat(distinct ${orders.seat})`,
+    })
+    .from(orders)
+    .where(and(eq(orders.theaterId, theaterId), eq(orders.cancelReason, FAKE_ORDER_REASON), gte(orders.createdAt, since)))
+    .groupBy(orders.customerPhone)
+    .orderBy(desc(sql`max(${orders.updatedAt})`))
+    .all();
+  return rows.map((r) => ({
+    phone: r.phone,
+    reports: r.reports,
+    lastReportedAt: new Date(r.lastAt).toISOString(),
+    seats: r.seats ? r.seats.split(",") : [],
+    status: r.reports >= LIMITS.reportsToBlock ? ("blocked" as const) : ("qr-only" as const),
+  }));
+}
+
+/** Manager forgives a number (e.g. staff reported the wrong seat): its reports stop counting. */
+export function clearReports(db: DB, theaterId: string, rawPhone: string) {
+  const phone = phoneSchema.safeParse(rawPhone);
+  if (!phone.success) throw new AppError("Invalid phone number.");
+  const res = db
+    .update(orders)
+    .set({ cancelReason: REPORT_CLEARED_REASON })
+    .where(and(eq(orders.theaterId, theaterId), eq(orders.customerPhone, phone.data), eq(orders.cancelReason, FAKE_ORDER_REASON)))
+    .run();
+  if (res.changes === 0) throw new AppError("No reports found for this number.", 404);
+  return { phone: phone.data, cleared: res.changes };
 }
 
 /**
