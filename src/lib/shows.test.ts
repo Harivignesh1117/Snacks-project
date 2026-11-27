@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DB } from "@/db";
 import { menuItems, screens, theaters } from "@/db/schema";
 import { AppError, findOrderableShow, placeOrder } from "./orders";
-import { createShow, deleteShow, endShowNow, listShows } from "./shows";
+import { createShow, deleteShow, endShowNow, listNowShowing, listShows } from "./shows";
 import { seatToken } from "./seatToken";
 
 let db: DB;
@@ -87,5 +87,22 @@ describe("show schedule", () => {
     } as never);
     await expectError(async () => await deleteShow(db, theaterId, running.id), 409, /End now/);
     await expectError(async () => await deleteShow(db, otherTheater, running.id), 404);
+  });
+});
+
+describe("now showing (public home page list)", () => {
+  it("lists one show per screen: open ones first, later-today ones with their opening time", async () => {
+    const screen2 = (await db.insert(screens).values({ theaterId, name: "Screen 2" }).returning().get()).id;
+    const screen3 = (await db.insert(screens).values({ theaterId, name: "Screen 3" }).returning().get()).id;
+    await add({ startsAt: min(-20), endsAt: min(130), intervalAt: null }); // open now
+    await add({ startsAt: min(140), endsAt: min(290), intervalAt: null }); // same screen, later: hidden
+    await add({ screenId: screen2, startsAt: min(90), endsAt: min(240), intervalAt: null }); // opens in 60 min
+    await createShow(db, theaterId, { screenId: screen3, movieName: "Ending", startsAt: min(-150), endsAt: min(10) }); // ordering closed
+    const list = await listNowShowing(db);
+    expect(list.map((s) => [s.screenName, s.orderingOpen])).toEqual([
+      ["Screen 1", true],
+      ["Screen 2", false],
+    ]);
+    expect(list[1].movieName).toBe("Leo");
   });
 });

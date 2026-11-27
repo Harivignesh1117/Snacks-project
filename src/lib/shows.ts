@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
-import { orders, screens, shows } from "@/db/schema";
+import { orders, screens, shows, theaters } from "@/db/schema";
 import { AppError } from "./orders";
 import { LIMITS } from "./validation";
 
@@ -134,3 +134,42 @@ export async function listShows(db: DB, theaterId: string, now = new Date()) {
   });
 }
 export type AdminShow = Awaited<ReturnType<typeof listShows>>[number];
+
+/**
+ * Public "Now showing" list for the home page: for every screen, the show customers can order
+ * for now (or the next one within 12 hours). Only names and times — nothing that grants seat verification.
+ */
+export async function listNowShowing(db: DB, now = new Date()) {
+  // shows starting in the next 12 hours (late shows can run past midnight)
+  const horizon = new Date(now.getTime() + 12 * 3_600_000);
+  const rows = await db
+    .select({ show: shows, screenName: screens.name, theaterName: theaters.name })
+    .from(shows)
+    .innerJoin(screens, eq(screens.id, shows.screenId))
+    .innerJoin(theaters, eq(theaters.id, screens.theaterId))
+    .where(and(eq(theaters.active, true), gt(shows.endsAt, now), lt(shows.startsAt, horizon)))
+    .orderBy(asc(shows.startsAt))
+    .all();
+  const byScreen = new Map<string, (typeof rows)[number] & { open: boolean }>();
+  for (const r of rows) {
+    const w = orderingWindow(r.show);
+    const open = now >= w.opensAt && now <= w.closesAt;
+    if (now > w.closesAt) continue; // ordering already over for this show
+    const cur = byScreen.get(r.show.screenId);
+    // prefer the show that is open now, otherwise the earliest upcoming one
+    if (!cur || (open && !cur.open)) byScreen.set(r.show.screenId, { ...r, open });
+  }
+  return [...byScreen.values()]
+    .map((r) => ({
+      screenId: r.show.screenId,
+      screenName: r.screenName,
+      theaterName: r.theaterName,
+      movieName: r.show.movieName,
+      startsAt: r.show.startsAt.toISOString(),
+      endsAt: r.show.endsAt.toISOString(),
+      orderingOpen: r.open,
+      orderingOpensAt: orderingWindow(r.show).opensAt.toISOString(),
+    }))
+    .sort((a, b) => Number(b.orderingOpen) - Number(a.orderingOpen) || a.screenName.localeCompare(b.screenName));
+}
+export type NowShowing = Awaited<ReturnType<typeof listNowShowing>>[number];

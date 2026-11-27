@@ -1,5 +1,5 @@
 import Link from "next/link";
-import DemoLinks from "@/components/landing/DemoLinks";
+import NowShowingList from "@/components/landing/NowShowing";
 import { AppBar, LedHeading, ScreenBanner } from "@/components/ui/Hall";
 
 const STEPS = [
@@ -46,7 +46,7 @@ export default function Home() {
         ))}
       </ol>
 
-      <DemoLinks />
+      <NowShowingList />
 
       <p className="mt-10 text-center text-sm text-ink-400">
         Theater staff?{" "}
