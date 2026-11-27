@@ -21,7 +21,7 @@ export default function DemoLinks() {
       <div className="mt-3 grid gap-2">
         {list.map((s, i) => (
           <div key={s.id} className="panel fade-up overflow-hidden rounded-2xl text-sm" style={{ animationDelay: `${0.45 + i * 0.08}s` }}>
-            <Link href={`/order?s=${s.id}`} className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]">
+            <Link href={`/order?s=${s.id}`} className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-black/[0.04]">
               <span className="led-dot" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] text-ink-400">{s.theater}</span>
@@ -32,7 +32,7 @@ export default function DemoLinks() {
             {s.scan && (
               <Link
                 href={s.scan.path}
-                className="flex items-center justify-between border-t border-white/[0.06] px-4 py-2 text-xs text-ink-400 transition hover:bg-white/[0.03] hover:text-white"
+                className="flex items-center justify-between border-t border-black/10 px-4 py-2 text-xs text-ink-400 transition hover:bg-black/[0.04] hover:text-text"
               >
                 <span>📷 Pretend you scanned the QR on seat {s.scan.seat}</span>
                 <span className="text-led-300">✓ verified ›</span>

@@ -7,7 +7,7 @@ import type { getMenuContext } from "@/lib/orders";
 import { api, getSavedOrders, loadSeatTokens, rememberSeatToken, saveOrder, type SavedOrder } from "@/lib/client";
 import { CATEGORY_EMOJI, money, timeLabel } from "@/lib/format";
 import SeatPicker from "./SeatPicker";
-import { SeatChip, ScreenBanner } from "@/components/ui/Hall";
+import { AppBar, SeatChip, ScreenBanner } from "@/components/ui/Hall";
 
 type Menu = ReturnType<typeof getMenuContext>;
 type Item = Menu["items"][number];
@@ -162,7 +162,8 @@ export default function OrderApp() {
   return (
     <main className="fade-in mx-auto min-h-dvh max-w-md pb-32">
       {/* the cinema screen, with your seat beside it */}
-      <header className="px-4 pt-[max(5.6rem,calc(env(safe-area-inset-top)+4.6rem))]">
+      <header className="px-4 pt-[max(0.25rem,env(safe-area-inset-top))]">
+        <AppBar right={<span className="truncate text-xs font-medium text-ink-400">{menu.theater.name}</span>} />
         <ScreenBanner
           eyebrow={`${menu.theater.name} · ${menu.screen.name}`}
           title={menu.show?.movieName ?? "No show right now"}
@@ -170,7 +171,7 @@ export default function OrderApp() {
           aside={
             <button onClick={() => setPicking(true)} className="seat-badge flex flex-col items-center gap-1" aria-label="Change seat">
               <SeatChip seat={seat} label={seatToken ? "Seat ✓" : "Seat"} />
-              <span className="text-[10px] font-semibold text-zinc-500 underline decoration-dotted">change</span>
+              <span className="text-[10px] font-semibold text-ink-400 underline decoration-dotted">change</span>
             </button>
           }
         />
@@ -189,11 +190,11 @@ export default function OrderApp() {
       )}
 
       {!menu.orderingOpen && (
-        <div className="panel mx-4 mb-2 rounded-xl px-4 py-3 text-sm"><b className="exit-text mr-1.5 text-xs tracking-widest">CLOSED</b><span className="text-zinc-300">{menu.closedMessage}</span></div>
+        <div className="panel mx-4 mb-2 rounded-xl px-4 py-3 text-sm"><b className="exit-text mr-1.5 text-xs tracking-widest">CLOSED</b><span className="text-ink-400">{menu.closedMessage}</span></div>
       )}
 
       {/* Search + filters (sticky) */}
-      <div className="sticky top-0 z-10 space-y-2 border-b border-white/[0.06] bg-ink-950/90 px-4 pb-2 pt-2 backdrop-blur-xl">
+      <div className="sticky top-0 z-10 space-y-2 border-b border-black/10 bg-ink-950/90 px-4 pb-2 pt-2 backdrop-blur-xl">
         <div className="flex gap-2">
           <input
             value={query}
@@ -204,7 +205,7 @@ export default function OrderApp() {
           <button
             onClick={() => setVegOnly((v) => !v)}
             className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition ${
-              vegOnly ? "border-green-600 bg-green-600/15 text-green-400 shadow-[0_0_16px_rgb(22_163_74/0.3)]" : "border-ink-700 text-zinc-300"
+              vegOnly ? "border-green-600 bg-green-600/15 text-green-700 shadow-[0_0_16px_rgb(22_163_74/0.3)]" : "border-ink-700 text-ink-400"
             }`}
             aria-pressed={vegOnly}
           >
@@ -213,15 +214,7 @@ export default function OrderApp() {
         </div>
         <nav className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {categories.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCategory(c)}
-              className={`shrink-0 rounded-full border px-4 py-1.5 text-sm transition-all duration-300 ${
-                c === category
-                  ? "border-white bg-white font-bold text-black shadow-lg shadow-white/10"
-                  : "border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white"
-              }`}
-            >
+            <button key={c} onClick={() => setCategory(c)} data-on={c === category} className="chip">
               {c === "All" ? "All" : `${CATEGORY_EMOJI[c] ?? "🍽️"} ${c}`}
             </button>
           ))}
@@ -252,7 +245,7 @@ export default function OrderApp() {
           className="cart-bar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(28rem-1.5rem)] items-center justify-between overflow-hidden rounded-2xl bg-brand-500 px-4 py-3.5 text-left text-white shadow-2xl shadow-brand-500/30"
         >
           <span className="flex items-center gap-3">
-            <span key={count} className="bump flex h-10 w-10 items-center justify-center rounded-xl bg-black/25 text-lg font-black">
+            <span key={count} className="bump flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 text-lg font-black">
               {count}
             </span>
             <span>
@@ -323,7 +316,7 @@ function MenuRow({
       <div className="min-w-0 flex-1 py-1">
         <VegDot veg={item.isVeg} />
         <h3 className="mt-1 text-[15px] font-bold leading-snug">{item.name}</h3>
-        <p className="mt-0.5 font-extrabold text-white">{money(item.pricePaise)}</p>
+        <p className="mt-0.5 font-extrabold text-text">{money(item.pricePaise)}</p>
         {item.description && <p className="mt-1.5 line-clamp-2 text-xs text-ink-400">{item.description}</p>}
         {item.prepMins ? <p className="mt-1.5 text-xs text-ink-400">⏱ ~{item.prepMins} min</p> : null}
       </div>
@@ -343,7 +336,7 @@ function MenuRow({
             <button
               disabled={disabled}
               onClick={onAdd}
-              className="h-9 w-full rounded-xl bg-white text-sm font-extrabold text-black shadow-lg shadow-black/50 transition hover:bg-zinc-200 active:scale-90 disabled:text-zinc-400"
+              className="h-9 w-full rounded-lg border border-brand-500/40 bg-white text-sm font-bold text-brand-500 shadow-sm transition hover:bg-brand-50 active:scale-95 disabled:border-black/10 disabled:text-ink-300"
             >
               {disabled ? "CLOSED" : "ADD +"}
             </button>
@@ -373,7 +366,7 @@ function Stepper({
 }) {
   return (
     <div
-      className={`flex items-center justify-between rounded-xl bg-brand-500 font-extrabold text-white shadow-lg shadow-black/50 ${
+      className={`flex items-center justify-between rounded-xl bg-brand-500 font-extrabold text-white shadow-lg shadow-black/10 ${
         small ? "h-8 w-24" : "h-9 w-full"
       }`}
     >
@@ -381,7 +374,7 @@ function Stepper({
         −
       </button>
       <span>{qty}</span>
-      <button onClick={onAdd} disabled={max} className="h-full w-8 text-lg disabled:text-white/40" aria-label="Add one">
+      <button onClick={onAdd} disabled={max} className="h-full w-8 text-lg disabled:opacity-40" aria-label="Add one">
         +
       </button>
     </div>
@@ -466,9 +459,9 @@ function CheckoutSheet({
   }
 
   return (
-    <div className="fade-in fixed inset-0 z-30 flex flex-col justify-end bg-black/70 backdrop-blur-sm" onClick={onClose}>
+    <div className="fade-in fixed inset-0 z-30 flex flex-col justify-end bg-black/40 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="sheet-up mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] border-t border-white/10 bg-ink-900 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+        className="sheet-up mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] border-t border-black/10 bg-ink-900 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="led-line mx-auto mb-4 w-24 opacity-70" />
@@ -533,7 +526,7 @@ function CheckoutSheet({
           </Field>
         </div>
 
-        {err && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{err}</p>}
+        {err && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</p>}
 
         <button
           disabled={busy || !menu.orderingOpen}
@@ -544,7 +537,7 @@ function CheckoutSheet({
           <span>{money(total)}</span>
         </button>
         {!seatToken && (
-          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2.5 text-xs leading-relaxed text-amber-100">
+          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
             You picked seat <b>{seat}</b> by hand, so you can have <b>one order at a time, up to ₹1,500</b>. Scan the QR code on your seat to
             remove these limits. Orders sent to someone else&apos;s seat are reported by our staff and block the number.
           </p>
@@ -581,7 +574,7 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
           key={o.value}
           onClick={() => onChange(o.value)}
           className={`h-11 flex-1 rounded-xl border text-sm font-semibold transition-all ${
-            o.value === value ? "border-white bg-white text-black" : "border-white/10 text-zinc-300 hover:text-white"
+            o.value === value ? "border-brand-500 bg-brand-50 text-brand-500" : "border-black/15 text-text hover:border-black/40"
           }`}
         >
           {o.label}
@@ -594,9 +587,9 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
 export function MenuSkeleton() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-6 text-center">
-      <div className="screen-panel h-24 w-64 animate-pulse" />
-      <div className="led-line w-48" />
-      <p className="text-xs uppercase tracking-[0.4em] text-white/45">House lights coming up…</p>
+      <div className="h-24 w-64 animate-pulse rounded-[20px] bg-ink-800" />
+      <div className="h-3 w-40 animate-pulse rounded-full bg-ink-800" />
+      <p className="text-sm text-ink-400">Loading the menu…</p>
     </main>
   );
 }

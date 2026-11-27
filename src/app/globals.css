@@ -1,37 +1,40 @@
 @import "tailwindcss";
 
+/* District-style palette: white surfaces, near-black text, signature purple */
 @theme {
-  --color-brand-50: #fff4ec;
-  --color-brand-100: #ffe3cf;
-  --color-brand-400: #ff9a4d;
-  --color-brand-500: #fc8019;
-  --color-brand-600: #e56c0a;
-  /* hall blacks: walls, ceiling, leather */
-  --color-ink-950: #08080a;
-  --color-ink-900: #111114;
-  --color-ink-800: #19191e;
-  --color-ink-700: #2a2a31;
-  --color-ink-400: #8f8f9b;
-  /* blue seat LEDs, gold "your seat", wood panelling */
-  --color-led-300: #9cc8ff;
-  --color-led-400: #6aa8ff;
-  --color-led-500: #3d8bff;
-  --color-gold-400: #f7b52c;
-  --color-wood-500: #8a5a33;
+  /* primary = District purple */
+  --color-brand-50: #f3eeff;
+  --color-brand-100: #e6dbff;
+  --color-brand-400: #7b4bff;
+  --color-brand-500: #5815fd;
+  --color-brand-600: #4a0fe0;
+  /* surfaces + text (names kept from the earlier dark theme) */
+  --color-ink-950: #ffffff; /* page */
+  --color-ink-900: #ffffff; /* cards */
+  --color-ink-800: #f1f1f2; /* soft fills */
+  --color-ink-700: #e4e4e7; /* hairlines */
+  --color-ink-400: #545459; /* secondary text */
+  --color-ink-300: #a0a0a6; /* muted text */
+  --color-text: #131316; /* primary text */
+  /* accents used by badges (now all purple-family) */
+  --color-led-300: #5815fd;
+  --color-led-400: #5815fd;
+  --color-led-500: #5815fd;
+  --color-gold-400: #5815fd;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Tamil", sans-serif;
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  @apply bg-ink-950 text-zinc-100 antialiased;
+  @apply bg-white text-text antialiased;
 }
 
 @utility input {
-  @apply h-11 w-full rounded-xl border border-white/10 bg-black/35 px-3 text-base outline-none transition focus:border-led-500;
+  @apply h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-base text-text outline-none transition placeholder:text-ink-300 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15;
 }
 
 /* bottom sheet slide-up */
@@ -42,14 +45,14 @@ body {
 .sheet-up { animation: sheet-up 0.22s ease-out; }
 
 @keyframes ping-soft {
-  0% { box-shadow: 0 0 0 0 rgb(252 128 25 / 0.55); }
-  70% { box-shadow: 0 0 0 12px rgb(252 128 25 / 0); }
-  100% { box-shadow: 0 0 0 0 rgb(252 128 25 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(88 21 253 / 0.45); }
+  70% { box-shadow: 0 0 0 12px rgb(88 21 253 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(88 21 253 / 0); }
 }
 .ping-soft { animation: ping-soft 1.6s infinite; }
 
 @keyframes flash-in {
-  from { background-color: rgb(252 128 25 / 0.35); }
+  from { background-color: rgb(88 21 253 / 0.12); }
   to { background-color: transparent; }
 }
 .flash-in { animation: flash-in 2s ease-out; }
@@ -60,6 +63,5 @@ body {
 @media print {
   .no-print { display: none !important; }
   body { background: white !important; color: black !important; }
-  .hall-backdrop { display: none !important; }
   .panel { background: none !important; border: none !important; box-shadow: none !important; color: black !important; }
 }

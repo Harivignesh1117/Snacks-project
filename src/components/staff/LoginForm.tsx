@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, type StaffMe } from "@/lib/client";
-import { ScreenBanner } from "@/components/ui/Hall";
+import { AppBar, ScreenBanner } from "@/components/ui/Hall";
 
 const HOME: Record<StaffMe["role"], string> = { KITCHEN: "/kitchen", DELIVERY: "/delivery", ADMIN: "/admin" };
 
@@ -31,10 +31,11 @@ export default function LoginForm() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm">
-        <ScreenBanner eyebrow="Seat Snacks · Staff" title="Staff login" subtitle="Kitchen, delivery and managers" />
+        <AppBar />
+        <ScreenBanner eyebrow="Seat Snacks · Staff" title="Staff login" subtitle="Kitchen, delivery and managers" className="mb-3" />
         <div className="panel fade-up rounded-2xl p-5" style={{ animationDelay: "0.1s" }}>
 
-        <label className="block text-sm font-semibold text-zinc-300">
+        <label className="block text-sm font-semibold text-ink-400">
           Username
           <input
             autoFocus
@@ -45,7 +46,7 @@ export default function LoginForm() {
             className="dark-input mt-1 !h-12 text-base"
           />
         </label>
-        <label className="mt-3 block text-sm font-semibold text-zinc-300">
+        <label className="mt-3 block text-sm font-semibold text-ink-400">
           PIN
           <input
             type="password"
@@ -58,7 +59,7 @@ export default function LoginForm() {
           />
         </label>
 
-        {err && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{err}</p>}
+        {err && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
 
         <button disabled={busy || !username || pin.length < 4} className="mt-5 h-12 w-full rounded-xl bg-brand-500 font-bold text-white transition hover:bg-brand-600 disabled:opacity-50">
           {busy ? "Signing in…" : "Sign in"}

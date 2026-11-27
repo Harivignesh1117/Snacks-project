@@ -1,6 +1,6 @@
 import Link from "next/link";
 import DemoLinks from "@/components/landing/DemoLinks";
-import { LedHeading, ScreenBanner } from "@/components/ui/Hall";
+import { AppBar, LedHeading, ScreenBanner } from "@/components/ui/Hall";
 
 const STEPS = [
   { title: "Pick your seat", text: "Scan the QR on your seat, or tap it in the 3D hall." },
@@ -10,7 +10,14 @@ const STEPS = [
 
 export default function Home() {
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-4 pb-12 pt-[max(6.5rem,calc(env(safe-area-inset-top)+5.5rem))]">
+    <main className="mx-auto min-h-dvh max-w-md px-4 pb-12 pt-[max(0.25rem,env(safe-area-inset-top))]">
+      <AppBar
+        right={
+          <Link href="/staff/login" className="rounded-full border border-black/15 px-3 py-1.5 text-xs font-semibold text-text transition hover:border-black/40">
+            Staff
+          </Link>
+        }
+      />
       <ScreenBanner
         eyebrow="Seat Snacks · In-seat ordering"
         title={

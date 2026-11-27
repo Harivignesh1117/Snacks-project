@@ -111,38 +111,38 @@ export default function SeatMap({ theaterName, screenName, movieName, totalSeats
   let rowIndex = 0;
 
   return (
-    <div className="picker fixed inset-0 z-40 flex flex-col text-white">
+    <div className="picker fixed inset-0 z-40 flex flex-col text-text">
       {/* header */}
-      <header className="relative z-10 border-b border-white/[0.07] bg-[#0e0d13]/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
+      <header className="relative z-10 border-b border-black/10 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           {onCancel && (
-            <button onClick={onCancel} aria-label="Back to menu" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-lg transition hover:bg-white/10">
+            <button onClick={onCancel} aria-label="Back to menu" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.03] text-lg transition hover:bg-black/[0.04]">
               ←
             </button>
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-bold leading-tight">{movieName ?? "Choose your seat"}</h1>
-            <p className="truncate text-xs text-white/50">
+            <p className="truncate text-xs text-ink-400">
               {theaterName} · {screenName}
             </p>
           </div>
-          {toolbar ?? <span className="shrink-0 rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/60">Step 1 of 2</span>}
+          {toolbar ?? <span className="shrink-0 rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-semibold text-ink-400">Step 1 of 2</span>}
         </div>
       </header>
 
       {/* instruction + zoom */}
       <div className="relative z-10 flex items-center justify-between gap-3 px-4 py-2.5">
-        <p className="text-sm text-white/70">
-          Tap the seat <b className="text-white">you&apos;re sitting in</b>
+        <p className="text-sm text-ink-400">
+          Tap the seat <b className="text-text">you&apos;re sitting in</b>
         </p>
-        <div className="flex shrink-0 items-center overflow-hidden rounded-full border border-white/10 bg-white/[0.04] text-sm">
-          <button onClick={() => zoomBy(-0.15)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" className="h-8 w-9 transition hover:bg-white/10 disabled:opacity-30">
+        <div className="flex shrink-0 items-center overflow-hidden rounded-full border border-black/10 bg-black/[0.03] text-sm">
+          <button onClick={() => zoomBy(-0.15)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" className="h-8 w-9 transition hover:bg-black/[0.04] disabled:opacity-30">
             −
           </button>
-          <button onClick={() => setZoom(Math.max(MIN_ZOOM, fit))} className="h-8 border-x border-white/10 px-2.5 text-[11px] font-semibold text-white/70 transition hover:bg-white/10">
+          <button onClick={() => setZoom(Math.max(MIN_ZOOM, fit))} className="h-8 border-x border-black/10 px-2.5 text-[11px] font-semibold text-ink-400 transition hover:bg-black/[0.04]">
             Fit
           </button>
-          <button onClick={() => zoomBy(0.15)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" className="h-8 w-9 transition hover:bg-white/10 disabled:opacity-30">
+          <button onClick={() => zoomBy(0.15)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" className="h-8 w-9 transition hover:bg-black/[0.04] disabled:opacity-30">
             +
           </button>
         </div>
@@ -197,44 +197,44 @@ export default function SeatMap({ theaterName, screenName, movieName, totalSeats
               <svg viewBox="0 0 400 28" preserveAspectRatio="none" className="relative h-7 w-full" aria-hidden>
                 <defs>
                   <linearGradient id="scrStroke" x1="0" x2="1">
-                    <stop offset="0" stopColor="#8ab4ff" stopOpacity="0.2" />
-                    <stop offset="0.5" stopColor="#e7f0ff" />
-                    <stop offset="1" stopColor="#8ab4ff" stopOpacity="0.2" />
+                    <stop offset="0" stopColor="#5815fd" stopOpacity="0.15" />
+                    <stop offset="0.5" stopColor="#5815fd" />
+                    <stop offset="1" stopColor="#5815fd" stopOpacity="0.15" />
                   </linearGradient>
                   <linearGradient id="scrFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" stopColor="#b9d0ff" stopOpacity="0.28" />
-                    <stop offset="1" stopColor="#b9d0ff" stopOpacity="0" />
+                    <stop offset="0" stopColor="#5815fd" stopOpacity="0.12" />
+                    <stop offset="1" stopColor="#5815fd" stopOpacity="0" />
                   </linearGradient>
                 </defs>
                 <path d="M2 24 Q200 0 398 24 L398 28 L2 28 Z" fill="url(#scrFill)" />
                 <path d="M2 24 Q200 0 398 24" stroke="url(#scrStroke)" strokeWidth="3" fill="none" strokeLinecap="round" />
               </svg>
-              <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-[0.35em] text-white/45">All eyes this way</p>
+              <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-[0.35em] text-ink-300">All eyes this way</p>
             </div>
           </div>
         </div>
       </div>
 
       {/* legend + confirm bar */}
-      <footer className="relative z-10 border-t border-white/[0.07] bg-[#0e0d13]/95 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
+      <footer className="relative z-10 border-t border-black/10 bg-white px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
         <div className="mx-auto max-w-3xl">
-          <div className="mb-2.5 flex items-center justify-center gap-4 text-[11px] text-white/55">
+          <div className="mb-2.5 flex items-center justify-center gap-4 text-[11px] text-ink-400">
             <span className="flex items-center gap-1.5">
               <span className="legend-seat" /> Available
             </span>
             <span className="flex items-center gap-1.5">
               <span className="legend-seat legend-on" /> Your seat
             </span>
-            {sections.length > 1 && <span className="text-white/35">· Colour shows seat type</span>}
+            {sections.length > 1 && <span className="text-ink-300">· Colour shows seat type</span>}
           </div>
 
           {selected ? (
-            <div key={selected} className="bar-in flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2 pl-3">
+            <div key={selected} className="bar-in flex items-center gap-3 rounded-2xl bg-black/[0.03] p-2 pl-3">
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold">
                   Row {rowLetter} · Seat {seatNum}
                 </p>
-                <p className="text-xs" style={{ color: tier?.accent ?? "rgb(255 255 255 / 0.55)" }}>
+                <p className="text-xs" style={{ color: tier?.accent ?? "#545459" }}>
                   {tier ? `${tier.name} · ` : ""}snacks come to this seat
                 </p>
               </div>
@@ -246,8 +246,8 @@ export default function SeatMap({ theaterName, screenName, movieName, totalSeats
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-2xl bg-white/[0.05] p-2 pl-3">
-              <p className="min-w-0 flex-1 text-sm text-white/60">Can&apos;t find it? Type it</p>
+            <div className="flex items-center gap-2 rounded-2xl bg-black/[0.03] p-2 pl-3">
+              <p className="min-w-0 flex-1 text-sm text-ink-400">Can&apos;t find it? Type it</p>
               <input
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
@@ -255,9 +255,9 @@ export default function SeatMap({ theaterName, screenName, movieName, totalSeats
                 placeholder="e.g. H12"
                 maxLength={5}
                 aria-label="Seat number"
-                className="h-11 w-24 rounded-xl border border-white/10 bg-black/30 px-3 text-center font-semibold uppercase outline-none placeholder:normal-case placeholder:text-white/30 focus:border-brand-500"
+                className="h-11 w-24 rounded-xl border border-black/10 bg-white px-3 text-center font-semibold uppercase outline-none placeholder:normal-case placeholder:text-ink-300 focus:border-brand-500"
               />
-              <button onClick={applyTyped} disabled={!typedOk} className="h-11 rounded-xl bg-white/10 px-4 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-35">
+              <button onClick={applyTyped} disabled={!typedOk} className="h-11 rounded-xl bg-ink-800 px-4 text-sm font-semibold transition hover:bg-black/[0.04] disabled:opacity-35">
                 Go
               </button>
             </div>
@@ -269,5 +269,5 @@ export default function SeatMap({ theaterName, screenName, movieName, totalSeats
 }
 
 function RowLabel({ letter }: { letter: string }) {
-  return <span className="w-8 shrink-0 text-center text-xs font-semibold text-white/40">{letter}</span>;
+  return <span className="w-8 shrink-0 text-center text-xs font-semibold text-ink-300">{letter}</span>;
 }

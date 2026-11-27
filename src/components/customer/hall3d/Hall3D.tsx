@@ -28,9 +28,9 @@ type Props = {
 
 const LEATHER = new THREE.Color("#1d1e23");
 const LEATHER_HOVER = new THREE.Color("#3b3d46");
-const LEATHER_PICKED = new THREE.Color("#c48a24");
+const LEATHER_PICKED = new THREE.Color("#5b25f0");
 const BADGE = new THREE.Color(0.35, 0.75, 3.2);
-const BADGE_PICKED = new THREE.Color(2.2, 1.5, 0.35);
+const BADGE_PICKED = new THREE.Color(1.3, 0.6, 3.2);
 
 export default function Hall3DView(props: Props) {
   return (
@@ -751,16 +751,16 @@ function SelectedMarker({ seat, showLabel }: { seat: Seat3D; showLabel: boolean 
     <group position={[seat.x, seat.y, seat.z]}>
       <mesh ref={ring} rotation-x={-Math.PI / 2} position={[0, 0.02, -0.1]}>
         <ringGeometry args={[0.55, 0.64, 48]} />
-        <meshBasicMaterial color={[2, 1.4, 0.3]} transparent toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color={[1.1, 0.45, 3]} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       <group ref={pin}>
         <mesh rotation-x={Math.PI}>
           <coneGeometry args={[0.13, 0.32, 20]} />
-          <meshStandardMaterial color="#f7b52c" emissive="#c57d00" emissiveIntensity={0.9} />
+          <meshStandardMaterial color="#7b4bff" emissive="#4a0fe0" emissiveIntensity={0.9} />
         </mesh>
         <mesh position-y={0.2}>
           <sphereGeometry args={[0.15, 20, 14]} />
-          <meshStandardMaterial color="#f7b52c" emissive="#c57d00" emissiveIntensity={0.9} />
+          <meshStandardMaterial color="#7b4bff" emissive="#4a0fe0" emissiveIntensity={0.9} />
         </mesh>
         {showLabel && (
           <Html center position={[0, 0.65, 0]} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>

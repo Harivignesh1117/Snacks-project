@@ -27,11 +27,12 @@ export default function StaffShell({ me, live, children, wide }: { me: StaffMe |
     );
   }
 
+  const links = LINKS.filter((l) => l.roles.includes(me.role));
   return (
-    <div className="staff-shell min-h-dvh text-zinc-100">
-      <header className="no-print sticky top-0 z-20 border-b border-white/[0.07] bg-ink-950/90 backdrop-blur">
-        <div className={`mx-auto flex items-center gap-3 px-4 py-2.5 ${wide ? "max-w-[1600px]" : "max-w-2xl"}`}>
-          <span className="leather flex h-9 w-9 items-center justify-center rounded-lg text-lg">🍿</span>
+    <div className="staff-shell min-h-dvh bg-[#f7f7f8] text-text">
+      <header className="no-print sticky top-0 z-20 border-b border-black/[0.08] bg-white">
+        <div className={`mx-auto flex items-center gap-3 px-4 pt-2.5 ${wide ? "max-w-[1600px]" : "max-w-2xl"} ${links.length > 1 ? "" : "pb-2.5"}`}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-lg">🍿</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold leading-tight">{me.theaterName}</p>
             <p className="flex items-center gap-1.5 truncate text-xs text-ink-400">
@@ -40,23 +41,24 @@ export default function StaffShell({ me, live, children, wide }: { me: StaffMe |
                 <>
                   <span>·</span>
                   <span className={`led-dot ${live ? "" : "led-dot-off"}`} />
-                  <span className={live ? "led-text" : ""}>{live ? "Live" : "Reconnecting"}</span>
+                  <span className={live ? "font-medium text-green-700" : ""}>{live ? "Live" : "Reconnecting"}</span>
                 </>
               )}
             </p>
           </div>
-          <nav className="seg">
-            {LINKS.filter((l) => l.roles.includes(me.role)).map((l) => (
+          <button onClick={logout} className="rounded-lg px-3 py-1.5 text-sm font-medium text-ink-400 transition hover:bg-ink-800 hover:text-text">
+            Logout
+          </button>
+        </div>
+        {links.length > 1 && (
+          <nav className={`tabs mx-auto border-b-0 px-2 ${wide ? "max-w-[1600px]" : "max-w-2xl"}`}>
+            {links.map((l) => (
               <Link key={l.href} href={l.href} data-on={path === l.href}>
                 {l.label}
               </Link>
             ))}
           </nav>
-          <button onClick={logout} className="rounded-lg px-2 py-1.5 text-sm text-ink-400 transition hover:bg-white/5 hover:text-white">
-            Logout
-          </button>
-        </div>
-        <div className="led-line absolute inset-x-0 -bottom-px opacity-50" />
+        )}
       </header>
       {children}
     </div>

@@ -5,7 +5,7 @@ import type { StaffOrder } from "@/lib/orders";
 import { api, useLiveEvents, useStaff } from "@/lib/client";
 import { money, PAYMENT_LABEL, timeLabel } from "@/lib/format";
 import StaffShell from "./StaffShell";
-import { SeatCheck, SeatChip } from "@/components/ui/Hall";
+import { SeatCheck, SeatChip, Tabs } from "@/components/ui/Hall";
 
 export default function DeliveryDesk() {
   const me = useStaff("/delivery");
@@ -15,6 +15,7 @@ export default function DeliveryDesk() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [reportFor, setReportFor] = useState<StaffOrder | null>(null);
+  const [tab, setTab] = useState<"mine" | "ready" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -53,15 +54,27 @@ export default function DeliveryDesk() {
 
   const mine = orders.filter((o) => o.status === "OUT_FOR_DELIVERY" && o.agentId === me?.id);
   const ready = orders.filter((o) => o.status === "READY");
+  // open on "My deliveries" while you are carrying something
+  const view = tab ?? (mine.length > 0 ? "mine" : "ready");
 
   return (
     <StaffShell me={me} live={live}>
       <main className="mx-auto max-w-2xl p-3 pb-20">
-        {mine.length > 0 && (
-          <>
-            <h2 className="mb-2 mt-1 text-xs font-bold uppercase tracking-wider text-ink-400">My deliveries</h2>
+        <h1 className="pt-2 text-[22px] font-bold tracking-tight">Deliveries</h1>
+        <Tabs
+          value={view}
+          onChange={setTab}
+          className="mb-4 mt-1"
+          items={[
+            { value: "mine", label: "My deliveries", count: mine.length },
+            { value: "ready", label: "Ready at counter", count: ready.length },
+          ]}
+        />
+        {view === "mine" && (
+          <div key="mine" className="fade-in">
+            {mine.length === 0 && <p className="panel rounded-[20px] py-14 text-center text-sm text-ink-400">Nothing in your hands. Pick one up from “Ready at counter”.</p>}
             {mine.map((o) => (
-              <article key={o.id} className="leather mb-3 rounded-2xl p-4 outline-2 outline-purple-500/70">
+              <article key={o.id} className="panel fade-up mb-3 rounded-[20px] p-4 outline-2 outline-brand-500/40">
                 <SeatHeader o={o} />
                 <ul className="mt-3 space-y-0.5">
                   {o.lines.map((l) => (
@@ -70,7 +83,7 @@ export default function DeliveryDesk() {
                     </li>
                   ))}
                 </ul>
-                {o.instructions && <p className="mt-2 rounded-md bg-amber-400/10 px-2 py-1 text-sm text-amber-100">📝 {o.instructions}</p>}
+                {o.instructions && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-sm text-amber-800">📝 {o.instructions}</p>}
 
                 <label className="mt-4 block text-sm font-semibold">
                   Customer&apos;s OTP
@@ -85,9 +98,9 @@ export default function DeliveryDesk() {
                 </label>
 
                 {o.paymentStatus === "PAID" ? (
-                  <p className="mt-3 font-semibold text-green-400">✅ Already paid</p>
+                  <p className="mt-3 font-semibold text-green-700">✅ Already paid</p>
                 ) : (
-                  <label className="mt-3 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+                  <label className="mt-3 flex items-center gap-3 rounded-xl bg-black/[0.03] p-3">
                     <input
                       type="checkbox"
                       className="h-6 w-6 accent-green-600"
@@ -111,7 +124,7 @@ export default function DeliveryDesk() {
                   <button
                     disabled={busy === o.id}
                     onClick={() => act(o.id, "return", {}, `#${o.number} returned to counter`)}
-                    className="h-12 rounded-xl border border-white/15 px-3 text-sm font-semibold"
+                    className="h-12 rounded-xl border border-black/10 px-3 text-sm font-semibold"
                   >
                     Return
                   </button>
@@ -119,30 +132,33 @@ export default function DeliveryDesk() {
                 <button
                   disabled={busy === o.id}
                   onClick={() => setReportFor(o)}
-                  className="mt-2 w-full rounded-xl py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                  className="mt-2 w-full rounded-xl py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                 >
                   🚫 The person at this seat didn&apos;t order this
                 </button>
               </article>
             ))}
-          </>
+          </div>
         )}
 
-        <h2 className="mb-2 mt-3 text-xs font-bold uppercase tracking-wider text-ink-400">Ready at counter ({ready.length})</h2>
-        {ready.length === 0 && <p className="panel rounded-2xl py-10 text-center text-ink-400">No orders waiting 🎬</p>}
+        {view === "ready" && (
+          <div key="ready" className="fade-in">
+        {ready.length === 0 && <p className="panel rounded-[20px] py-14 text-center text-sm text-ink-400">No orders waiting at the counter 🎬</p>}
         {ready.map((o) => (
-          <article key={o.id} className="panel mb-2 rounded-2xl p-3">
+          <article key={o.id} className="panel fade-up mb-2 rounded-[20px] p-3">
             <SeatHeader o={o}>
               <button
                 disabled={busy === o.id}
-                onClick={() => act(o.id, "pickup", {}, `Picked up #${o.number} → Seat ${o.seat}`)}
-                className="h-12 rounded-xl bg-white px-5 font-bold text-black transition hover:bg-zinc-200 disabled:opacity-50"
+                onClick={() => act(o.id, "pickup", {}, `Picked up #${o.number} → Seat ${o.seat}`).then(() => setTab("mine"))}
+                className="h-12 rounded-xl bg-brand-500 px-5 font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
               >
                 Pick up
               </button>
             </SeatHeader>
           </article>
         ))}
+          </div>
+        )}
       </main>
 
       {msg && (
@@ -153,7 +169,7 @@ export default function DeliveryDesk() {
         </div>
       )}
       {reportFor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setReportFor(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => setReportFor(null)}>
           <div className="panel w-full max-w-sm rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-lg font-extrabold">
               Report #{reportFor.number} · Seat {reportFor.seat}?
@@ -163,7 +179,7 @@ export default function DeliveryDesk() {
               strike. One strike means it must scan its seat QR to order; two strikes block it for 30 days.
             </p>
             <div className="mt-4 flex gap-2">
-              <button onClick={() => setReportFor(null)} className="h-11 flex-1 rounded-xl border border-white/15 font-semibold">
+              <button onClick={() => setReportFor(null)} className="h-11 flex-1 rounded-xl border border-black/10 font-semibold">
                 Back
               </button>
               <button

@@ -9,7 +9,7 @@ import type { Mode } from "./hall3d/Hall3D";
 
 const Hall3DView = dynamic(() => import("./hall3d/Hall3D"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.4em] text-white/40">Opening the hall…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.4em] text-ink-300">Opening the hall…</div>,
 });
 
 function hasWebGL() {
@@ -48,18 +48,14 @@ export default function SeatPicker(props: SeatPickerProps) {
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   return (
-    <div className="flex shrink-0 rounded-full border border-white/10 bg-white/[0.05] p-0.5 text-[11px] font-semibold">
+    <div className="seg shrink-0">
       {(
         [
           ["hall", "3D Hall"],
           ["map", "Seat map"],
         ] as const
       ).map(([v, label]) => (
-        <button
-          key={v}
-          onClick={() => onChange(v)}
-          className={`rounded-full px-3 py-1.5 transition ${view === v ? "bg-white text-black shadow" : "text-white/65 hover:text-white"}`}
-        >
+        <button key={v} onClick={() => onChange(v)} data-on={view === v}>
           {label}
         </button>
       ))}
@@ -120,19 +116,19 @@ function HallPicker({
   const seated = mode === "pov" || mode === "leaving";
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#060607] text-white" onPointerDown={() => mode === "intro" && ready && setMode("overview")}>
+    <div className="fixed inset-0 z-40 flex flex-col bg-white text-text" onPointerDown={() => mode === "intro" && ready && setMode("overview")}>
       <header
-        className={`absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/85 via-black/50 to-transparent px-4 pb-8 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-500 ${seated ? "pointer-events-none -translate-y-full opacity-0" : ""}`}
+        className={`relative z-10 border-b border-black/[0.08] bg-white px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] ${seated ? "hidden" : ""}`}
       >
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           {onCancel && (
-            <button onClick={onCancel} aria-label="Back to menu" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg backdrop-blur transition hover:bg-white/20">
+            <button onClick={onCancel} aria-label="Back to menu" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-800 text-lg transition hover:bg-ink-700">
               ←
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[17px] font-bold leading-tight drop-shadow">{movieName ?? "Choose your seat"}</h1>
-            <p className="truncate text-xs text-white/60">
+            <h1 className="truncate text-[17px] font-bold leading-tight">{movieName ?? "Choose your seat"}</h1>
+            <p className="truncate text-xs text-ink-400">
               {theaterName} · {screenName}
             </p>
           </div>
@@ -144,15 +140,15 @@ function HallPicker({
         <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Hall3DView hall={hall} movieName={movieName} mode={mode} selectedId={selected} focusId={focus} onSelect={pick} onReady={() => setReady(true)} />
         </div>
-        {!ready && <div className="absolute inset-0 flex items-center justify-center text-xs uppercase tracking-[0.4em] text-white/40">Opening the hall…</div>}
+        {!ready && <div className="absolute inset-0 flex items-center justify-center text-xs uppercase tracking-[0.4em] text-ink-300">Opening the hall…</div>}
 
         {mode === "overview" && !selected && (
-          <div className="fade-up pointer-events-none absolute inset-x-0 top-[max(5.2rem,calc(env(safe-area-inset-top)+4.6rem))] flex justify-center" style={{ animationDelay: "1.4s" }}>
-            <span className="rounded-full bg-black/60 px-4 py-2 text-xs text-white/90 backdrop-blur">Tap the seat you&apos;re sitting in · drag to look around</span>
+          <div className="fade-up pointer-events-none absolute inset-x-0 top-3 flex justify-center" style={{ animationDelay: "1.4s" }}>
+            <span className="rounded-full bg-white/95 px-4 py-2 text-xs font-medium text-text shadow-md">Tap the seat you&apos;re sitting in · drag to look around</span>
           </div>
         )}
         {mode === "overview" && focus && (
-          <button onClick={() => setFocus(null)} className="fade-up absolute right-4 top-[max(5.2rem,calc(env(safe-area-inset-top)+4.6rem))] rounded-full bg-black/60 px-3.5 py-2 text-xs font-semibold backdrop-blur transition hover:bg-black/80">
+          <button onClick={() => setFocus(null)} className="fade-up absolute right-4 top-3 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-text shadow-md transition hover:bg-ink-800">
             ⤢ Whole hall
           </button>
         )}
@@ -161,7 +157,7 @@ function HallPicker({
 
       {/* bottom bar */}
       {(mode === "overview" || mode === "intro") && (
-        <footer className="relative z-10 border-t border-white/[0.08] bg-[#0e0d12] px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+        <footer className="relative z-10 border-t border-black/10 bg-white px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
           <div className="mx-auto max-w-3xl">
             {selected ? (
               <div key={selected} className="bar-in flex items-center gap-3">
@@ -169,22 +165,22 @@ function HallPicker({
                   <p className="text-[15px] font-bold">
                     Row {rowLetter} · Seat {seatNum}
                   </p>
-                  <p className="text-xs" style={{ color: tier?.accent ?? "rgb(255 255 255 / 0.55)" }}>
+                  <p className="text-xs" style={{ color: tier?.accent ?? "#545459" }}>
                     {tier ? `${tier.name} recliner · ` : ""}snacks come to this seat
                   </p>
                 </div>
                 {inHall && (
-                  <button onClick={() => setMode("pov")} className="h-12 shrink-0 rounded-xl border border-white/15 px-3.5 text-sm font-semibold transition hover:bg-white/10">
+                  <button onClick={() => setMode("pov")} className="h-12 shrink-0 rounded-xl border border-black/10 px-3.5 text-sm font-semibold transition hover:bg-black/[0.04]">
                     👁 Your view
                   </button>
                 )}
-                <button onClick={confirm} className="h-12 shrink-0 rounded-xl bg-brand-500 px-5 font-bold shadow-lg shadow-brand-500/25 transition hover:bg-brand-600 active:scale-95">
+                <button onClick={confirm} className="h-12 shrink-0 rounded-xl bg-brand-500 px-5 font-bold text-white shadow-lg shadow-brand-500/25 transition hover:bg-brand-600 active:scale-95">
                   Confirm
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <p className="min-w-0 flex-1 text-sm text-white/60">Can&apos;t find it? Type it</p>
+                <p className="min-w-0 flex-1 text-sm text-ink-400">Can&apos;t find it? Type it</p>
                 <input
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
@@ -192,12 +188,12 @@ function HallPicker({
                   placeholder="e.g. H12"
                   maxLength={5}
                   aria-label="Seat number"
-                  className="h-11 w-24 rounded-xl border border-white/10 bg-black/40 px-3 text-center font-semibold uppercase outline-none placeholder:normal-case placeholder:text-white/30 focus:border-brand-500"
+                  className="h-11 w-24 rounded-xl border border-black/10 bg-white px-3 text-center font-semibold uppercase outline-none placeholder:normal-case placeholder:text-ink-300 focus:border-brand-500"
                 />
                 <button
                   onClick={applyTyped}
                   disabled={!SEAT_RE.test(typed.replace(/\s+/g, "").toUpperCase())}
-                  className="h-11 rounded-xl bg-white/10 px-4 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-35"
+                  className="h-11 rounded-xl bg-ink-800 px-4 text-sm font-semibold transition hover:bg-black/[0.04] disabled:opacity-35"
                 >
                   Go
                 </button>
@@ -208,18 +204,18 @@ function HallPicker({
       )}
 
       {seated && (
-        <footer className="bar-in relative z-10 bg-black px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+        <footer className="bar-in relative z-10 border-t border-black/[0.08] bg-white px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
           <div className={`mx-auto flex max-w-3xl flex-wrap items-center gap-3 transition-opacity ${mode === "leaving" ? "opacity-0" : ""}`}>
             <div className="min-w-0 basis-full text-center sm:flex-1 sm:basis-auto sm:text-left">
-              <p className="text-[10px] uppercase tracking-[0.35em] text-white/50">Your view from</p>
+              <p className="text-[10px] uppercase tracking-[0.35em] text-ink-400">Your view from</p>
               <p className="text-xl font-bold">
                 Row {rowLetter} · Seat {seatNum}
               </p>
             </div>
-            <button onClick={() => setMode("overview")} className="h-12 flex-1 rounded-xl border border-white/20 px-4 text-sm font-semibold sm:flex-none">
+            <button onClick={() => setMode("overview")} className="h-12 flex-1 rounded-xl border border-black/10 px-4 text-sm font-semibold sm:flex-none">
               Change seat
             </button>
-            <button onClick={confirm} className="h-12 flex-[2] rounded-xl bg-brand-500 px-6 font-bold shadow-lg shadow-brand-500/25 sm:flex-none">
+            <button onClick={confirm} className="h-12 flex-[2] rounded-xl bg-brand-500 px-6 font-bold text-white shadow-lg shadow-brand-500/25 sm:flex-none">
               This is my seat
             </button>
           </div>
